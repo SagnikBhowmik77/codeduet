@@ -18,9 +18,10 @@ services:
         value: "24"
       - key: NODE_ENV
         value: production
-      # Render's proxy is in front of the app: needed for real visitor addresses in the rate limits.
+      # Three proxies are in front of the app on Render. The rate limits need the visitor's own
+      # address: with 1 they see Render's changing internal ones and never limit anybody.
       - key: TRUST_PROXY
-        value: "1"
+        value: "3"
       # Addresses, no slash at the end. The first two are the web app, API_URL is this service.
       - key: CLIENT_ORIGIN
         sync: false
