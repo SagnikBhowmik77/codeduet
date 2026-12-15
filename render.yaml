@@ -1,0 +1,56 @@
+# Render blueprint for the CodeDuet API (Express + Socket.IO), free web service. The web app is on
+# Vercel. Secrets use sync: false, so Render asks for them in its dashboard and they are never in git.
+services:
+  - type: web
+    name: codeduet-api
+    runtime: node
+    plan: free
+    # Singapore, like the Supabase project.
+    region: singapore
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # The server runs its TypeScript files directly, which needs Node 23.6 or newer.
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      # Render's proxy is in front of the app: needed for real visitor addresses in the rate limits.
+      - key: TRUST_PROXY
+        value: "1"
+      # Addresses, no slash at the end. The first two are the web app, API_URL is this service.
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: API_URL
+        sync: false
+      # Needed.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      # Optional: each one switches on its feature (AI, email, push, Gists).
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: EMAIL_FROM_NAME
+        value: CodeDuet
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_TOKEN_KEY
+        sync: false

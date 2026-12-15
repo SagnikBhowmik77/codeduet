@@ -1,0 +1,471 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── Design tokens (redesign, phase 0). The one place colours are defined; see DESIGN.md. ──
+   <html data-theme="dark|light|contrast"> picks a theme; with no attribute ("Match my device")
+   the system's light/dark and "more contrast" settings decide. Values are RGB triplets so
+   Tailwind can add opacity (bg-accent/10). Every text colour is ≥ 4.5:1 on every surface.
+   Names: ink-950 canvas · ink-900 surface · ink-800 raised · ink-700 strong line ·
+   ink-500/300/100 text 3/2/1 · mentor = the accent (violet) and the mentor's identity ·
+   student = the student's identity (cyan) · red / amber / success = status. */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --ink-950: 7 8 12;
+  --ink-900: 13 15 21;
+  --ink-800: 27 30 39;
+  --ink-700: 42 46 58;
+  --ink-500: 138 145 165;
+  --ink-300: 169 175 190;
+  --ink-100: 237 239 245;
+  --overlay: 21 24 33;
+  --mentor: 139 123 255;
+  --accent-hover: 163 150 255;
+  --student: 53 200 224;
+  --success: 70 201 138;
+  --red-200: 254 202 202;
+  --red-300: 252 165 165;
+  --red-400: 248 113 113;
+  --red-500: 239 68 68;
+  --amber-100: 254 243 199;
+  --amber-200: 253 230 138;
+  --amber-300: 252 211 77;
+  --amber-400: 251 191 36;
+  --chart: 139 123 255;
+  --line: 255 255 255;
+  --glow: 123 104 255;
+}
+[data-theme='light'] {
+  color-scheme: light;
+  --ink-950: 244 244 248;
+  --ink-900: 255 255 255;
+  --ink-800: 236 237 242;
+  --ink-700: 214 217 225;
+  --ink-500: 88 94 110;
+  --ink-300: 63 69 83;
+  --ink-100: 14 16 22;
+  --overlay: 255 255 255;
+  --mentor: 91 69 224;
+  --accent-hover: 74 52 204;
+  --student: 9 100 118;
+  --success: 15 122 74;
+  --red-200: 166 30 30;
+  --red-300: 176 30 30;
+  --red-400: 185 32 32;
+  --red-500: 168 28 28;
+  --amber-100: 110 61 0;
+  --amber-200: 128 72 0;
+  --amber-300: 154 86 0;
+  --amber-400: 166 95 0;
+  --chart: 91 69 224;
+  --line: 14 16 22;
+  --glow: 123 104 255;
+}
+[data-theme='contrast'] {
+  color-scheme: dark;
+  --ink-950: 0 0 0;
+  --ink-900: 10 10 10;
+  --ink-800: 26 26 26;
+  --ink-700: 96 96 96;
+  --ink-500: 200 200 200;
+  --ink-300: 230 230 230;
+  --ink-100: 255 255 255;
+  --overlay: 17 17 17;
+  --mentor: 179 168 255;
+  --accent-hover: 201 193 255;
+  --student: 95 227 245;
+  --success: 92 242 176;
+  --red-200: 255 200 200;
+  --red-300: 255 155 155;
+  --red-400: 255 120 120;
+  --red-500: 255 90 90;
+  --amber-100: 255 240 190;
+  --amber-200: 255 225 130;
+  --amber-300: 255 215 94;
+  --amber-400: 255 200 60;
+  --chart: 179 168 255;
+  --line: 255 255 255;
+  --glow: 139 123 255;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --ink-950: 244 244 248;
+    --ink-900: 255 255 255;
+    --ink-800: 236 237 242;
+    --ink-700: 214 217 225;
+    --ink-500: 88 94 110;
+    --ink-300: 63 69 83;
+    --ink-100: 14 16 22;
+    --overlay: 255 255 255;
+    --mentor: 91 69 224;
+    --accent-hover: 74 52 204;
+    --student: 9 100 118;
+    --success: 15 122 74;
+    --red-200: 166 30 30;
+    --red-300: 176 30 30;
+    --red-400: 185 32 32;
+    --red-500: 168 28 28;
+    --amber-100: 110 61 0;
+    --amber-200: 128 72 0;
+    --amber-300: 154 86 0;
+    --amber-400: 166 95 0;
+    --chart: 91 69 224;
+    --line: 14 16 22;
+    --glow: 123 104 255;
+  }
+}
+@media (prefers-contrast: more) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --ink-950: 0 0 0;
+    --ink-900: 10 10 10;
+    --ink-800: 26 26 26;
+    --ink-700: 96 96 96;
+    --ink-500: 200 200 200;
+    --ink-300: 230 230 230;
+    --ink-100: 255 255 255;
+    --overlay: 17 17 17;
+    --mentor: 179 168 255;
+    --accent-hover: 201 193 255;
+    --student: 95 227 245;
+    --success: 92 242 176;
+    --red-200: 255 200 200;
+    --red-300: 255 155 155;
+    --red-400: 255 120 120;
+    --red-500: 255 90 90;
+    --amber-100: 255 240 190;
+    --amber-200: 255 225 130;
+    --amber-300: 255 215 94;
+    --amber-400: 255 200 60;
+    --chart: 179 168 255;
+    --line: 255 255 255;
+    --glow: 139 123 255;
+  }
+}
+
+:root {
+  /* Motion: durations and easings (also in tailwind.config.ts). */
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-slow: 320ms;
+  --dur-page: 400ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* High contrast: a thick, bright focus ring and underlined links everywhere. */
+[data-theme='contrast'] *:focus-visible {
+  outline: 3px solid rgb(var(--amber-300));
+  outline-offset: 2px;
+}
+[data-theme='contrast'] a {
+  text-decoration: underline;
+}
+@media (prefers-contrast: more) {
+  :root:not([data-theme]) *:focus-visible {
+    outline: 3px solid rgb(var(--amber-300));
+    outline-offset: 2px;
+  }
+}
+
+/* Focus: a violet ring everywhere (high contrast keeps its thicker amber one above). */
+:focus-visible {
+  outline: 2px solid rgb(var(--mentor));
+  outline-offset: 2px;
+}
+::selection {
+  background: rgb(var(--mentor) / 0.32);
+  color: rgb(var(--ink-100));
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  @apply bg-ink-950 text-ink-100 antialiased;
+  font-feature-settings: 'cv11', 'ss01';
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3 {
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+
+/* Scrollbars: thin and quiet, the line colour. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--line) / 0.16) transparent;
+}
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgb(var(--line) / 0.14); border: 3px solid transparent; border-radius: 9999px; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: rgb(var(--line) / 0.24); }
+
+@layer components {
+  /* Glass: only the top bar and floating panels. */
+  .glass {
+    background: rgb(var(--ink-950) / 0.72);
+    backdrop-filter: saturate(160%) blur(14px);
+    -webkit-backdrop-filter: saturate(160%) blur(14px);
+  }
+  /* A card: surface, 1px line, an inner top highlight. */
+  .card {
+    @apply rounded-2xl border border-line bg-ink-900 shadow-highlight;
+  }
+  /* Gradient text for display headings (the accent into the text colour). */
+  .text-gradient {
+    background: linear-gradient(100deg, rgb(var(--ink-100)) 20%, rgb(var(--mentor)) 70%, rgb(var(--accent-hover)) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  /* Skeleton: a shimmer sweeping across a raised block. */
+  .skeleton {
+    @apply relative overflow-hidden rounded-lg bg-ink-800;
+  }
+  .skeleton::after {
+    content: '';
+    @apply absolute inset-0 animate-shimmer;
+    background: linear-gradient(90deg, transparent, rgb(var(--line) / 0.06), transparent);
+  }
+  /* Kbd hints (⌘K, ?). */
+  .kbd {
+    @apply inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-line-strong bg-ink-800 px-1 font-mono text-2xs text-ink-300;
+  }
+  /* The buttons the app adds to the whiteboard's top-right corner (templates, focus mode). */
+  .board-btn {
+    @apply inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-ink-900 px-2.5 text-xs font-medium text-ink-100 shadow-float transition-colors duration-fast hover:border-line-strong hover:bg-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent aria-[expanded=true]:border-accent aria-[pressed=true]:border-accent aria-[pressed=true]:text-accent;
+  }
+}
+
+/* Excalidraw, in the app's colours (phase 5): its toolbar and panels take the accent, the app's
+   surfaces and lines, and the interface font. Only its own CSS variables are set. */
+.cd-board .excalidraw,
+.cd-board .excalidraw.theme--dark {
+  --ui-font: var(--font-geist-sans), system-ui, sans-serif;
+  --color-primary: rgb(var(--mentor));
+  --color-primary-darker: rgb(var(--accent-hover));
+  --color-primary-darkest: rgb(var(--accent-hover));
+  --color-primary-hover: rgb(var(--accent-hover));
+  --color-primary-light: rgb(var(--mentor) / 0.18);
+  --color-primary-light-darker: rgb(var(--mentor) / 0.28);
+  --island-bg-color: rgb(var(--ink-900));
+  --default-bg-color: rgb(var(--ink-900));
+  --input-bg-color: rgb(var(--ink-900));
+  --popup-bg-color: rgb(var(--ink-900));
+  --sidebar-bg-color: rgb(var(--ink-900));
+  --button-gray-1: rgb(var(--ink-800));
+  --button-gray-2: rgb(var(--ink-700));
+  --default-border-color: rgb(var(--line) / 0.12);
+  --sidebar-border-color: rgb(var(--line) / 0.12);
+  --text-primary-color: rgb(var(--ink-100));
+  --border-radius-md: 0.625rem;
+  --border-radius-lg: 0.75rem;
+  --shadow-island: 0 0 0 1px rgb(var(--line) / 0.1), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+}
+/* See-through canvas: the board shows the surface it sits on, in every theme. */
+.cd-board .excalidraw .excalidraw__canvas,
+.cd-board .excalidraw {
+  background: transparent;
+}
+
+/* Border beam: a light that travels round a primary card or button's border. */
+@property --beam-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+.border-beam {
+  position: relative;
+  isolation: isolate;
+}
+.border-beam::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(from var(--beam-angle), transparent 0deg, transparent 290deg, rgb(var(--mentor)) 330deg, rgb(var(--accent-hover)) 345deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: beam-spin 6s linear infinite;
+  pointer-events: none;
+  z-index: -1;
+}
+@keyframes beam-spin {
+  to { --beam-angle: 360deg; }
+}
+/* Spotlight: a soft glow that follows the pointer over a card (set by useSpotlight). */
+.spotlight {
+  position: relative;
+  isolation: isolate;
+}
+.spotlight::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(320px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgb(var(--mentor) / 0.10), transparent 60%);
+  opacity: 0;
+  transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+.spotlight:hover::after {
+  opacity: 1;
+}
+/* Film grain, a tiny SVG noise tile. */
+.grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+/* Dot grid that fades out toward the edges. */
+.dot-grid {
+  background-image: radial-gradient(rgb(var(--line) / 0.13) 1px, transparent 1px);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
+}
+[data-theme='contrast'] .grain,
+[data-theme='contrast'] .border-beam::before {
+  display: none;
+}
+
+/* Landing page: whiteboard strokes that draw themselves (shapes carry pathLength="1"). */
+.board-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: board-draw 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.board-fade {
+  opacity: 0;
+  animation: board-fade 0.4s ease-out forwards;
+}
+@keyframes board-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes board-fade {
+  to { opacity: 1; }
+}
+
+/* The session room is calm: no moving background behind it. */
+body:has([data-quiet-bg]) .app-bg-motion {
+  animation: none;
+}
+
+/* Reduced motion: no drift, beams, shimmer or floating; everything else becomes a quick fade. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Session replay: the lines the current change touched. */
+.replay-changed-line {
+  background: rgb(var(--student) / 0.14);
+}
+/* Live room: reactions rise and fade over the editor. */
+@keyframes reaction-float {
+  0% { transform: translate(-50%, 0) scale(0.6); opacity: 0; }
+  12% { transform: translate(-50%, -10px) scale(1.1); opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translate(-50%, -160px) scale(1); opacity: 0; }
+}
+.reaction-float {
+  animation: reaction-float 2.6s ease-out forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reaction-float { animation-duration: 0.01s; animation-delay: 2.4s; animation-fill-mode: both; }
+}
+
+/* Code tools (step 9C): review threads on lines of the code. */
+.comment-line {
+  background: rgb(var(--mentor) / 0.1);
+}
+.comment-glyph {
+  cursor: pointer;
+}
+.comment-glyph::before {
+  content: '';
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: 4px 0 0 4px;
+  border-radius: 3px 3px 3px 0;
+  background: rgb(var(--mentor));
+}
+/* Step 9M: the line a mentor picked to comment on in a homework submission. */
+/* A bar, not a second tint: two tints stacked make the code too faint on light. */
+.hw-picked-line {
+  box-shadow: inset 3px 0 0 rgb(var(--mentor));
+}
+
+/* Live room: the mentor's laser pointer on the student's screen. */
+.laser-line {
+  background: rgb(var(--red-400) / 0.12);
+}
+.laser-dot::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin: 0 -5px;
+  border-radius: 9999px;
+  background: rgb(var(--red-400));
+  box-shadow: 0 0 10px 4px rgb(var(--red-400) / 0.7);
+  vertical-align: middle;
+  position: relative;
+  z-index: 5;
+}
+
+.replay-changed-gutter {
+  background: rgb(var(--student));
+  width: 3px !important;
+  margin-left: 3px;
+}
+
+/* Pages fill the screen: the app's <main> is at least as tall as the window, and the last block on
+   the page takes whatever height is left (through a page's single wrapper and the open tab too).
+   .fill-col does the same for a column beside a taller one. Printing keeps natural heights. */
+@media screen {
+  .page-fill > :last-child,
+  .page-fill > :only-child > :last-child:not(p),
+  .page-fill [role='tabpanel'][data-state='active'],
+  .page-fill [role='tabpanel'][data-state='active'] > :last-child,
+  .page-fill [role='tabpanel'][data-state='active'] > :only-child > :last-child:not(p),
+  .fill-col > :last-child {
+    flex: 1 0 auto;
+  }
+  .page-fill [role='tabpanel'][data-state='active'] {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+/* Pages that use the full width have no gutters, so the code fragments there would sit under text. */
+body:has([data-app-shell], [data-wide-page], [data-quiet-bg]) .app-bg-gutters {
+  display: none;
+}
+
+/* Wrapping tiles where a part-filled last row stretches to the edge too. */
+.row-fill {
+  display: flex;
+  flex-wrap: wrap;
+}
+.row-fill > * {
+  flex: 1 1 var(--col, 14rem);
+  min-width: min(100%, var(--col, 14rem));
+}
+
+/* As many equal columns as fit, and the ones that are there share the whole row. */
+.grid-fill {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--col, 24rem)), 1fr));
+}
