@@ -1,251 +1,275 @@
 # CodeDuet
 
-**1-on-1 live coding mentorship.** A mentor and a student share one private room with a live code
-editor, a video call and a chat.
+**One mentor. One student. One screen.** CodeDuet is a 1-on-1 coding mentorship platform: a live shared code editor, a
+video call and a chat in one private room, with code that **runs in the browser**, sessions you can **replay**, and
+**homework, mock interviews and progress** for the days in between.
 
-> Status: steps 0–8 of [PLAN.md](PLAN.md) are done (accounts, sessions, shared editor, chat,
-> video, integration, running JavaScript and Python in the browser, session replay and AI recap),
-> plus batches 9A (the live room toolkit), 9B (before the session), 9C (code tools), 9D (several files), 9E (AI help and captions), 9F (step-through), 9G (mock interviews), 9H (learning and progress), 9I (files, GitHub import, Gists), 9J (mentors, booking, notifications, trust and safety) 9L (themes, Hindi, phones,
-> screen readers), 9M (homework), 9N (whiteboard), 9O (session search), 9P (installable app and push), 9Q (two-step sign-in) and 9R (AI practice interviewer), and the redesign. Step 10, deploying, is under way
-> (9S, more languages, was dropped: see PLAN.md).
->
-> To try a call on one computer, sign in as the mentor on `http://localhost:5250` and as the
-> student on `http://127.0.0.1:5250` (separate cookies), with
-> `CLIENT_ORIGIN=http://localhost:5250,http://127.0.0.1:5250` in `server/.env`.
+**Live:** https://codeduet.vercel.app · **API:** https://codeduet-api.onrender.com/api/health ·
+**Every feature:** [docs/FEATURES.md](docs/FEATURES.md) · **Architecture:** [docs/architecture.md](docs/architecture.md) ·
+**Deployment notes:** [DEPLOY.md](DEPLOY.md)
 
-## Features
+[![A live session in CodeDuet: the student types, they chat, the code runs](docs/media/live-room.gif)](docs/media/live-room.mp4)
 
-- Mentor and student accounts (Supabase Auth), protected pages
-- Sessions: schedule, share an invite link, join, start/end, time limit
-- Shared Monaco editor synced with Yjs: live cursors, JS/Python, run code
-- 1-on-1 WebRTC video: mic and camera toggles, screen share
-- Session chat: timestamps, system messages, code snippets, saved history
-- After a session: replay how the code and chat went (play, speed, skip quiet parts, jump between
-  changes), and an AI recap (summary, topics, struggles, next steps) written by Google Gemini
-- Live room toolkit: "I'm stuck" / raise hand, floating reactions, editor control (both type,
-  "watch me", "your turn"), laser pointer, countdown timer and break reminders, a shared agenda,
-  bookmarks that open the replay at that moment, keyboard shortcuts (Alt + key, `?` lists them),
-  picture-in-picture video and focus mode
-- Before the session: templates (DSA practice, code review, mock interview, debugging help) that
-  bring an agenda, goals and starter code; goals set before and ticked at the end; a waiting room
-  (the mentor lets students in) and an optional session password; joining as a guest with just a
-  name, then saving the account with an email; a lobby that checks the camera, microphone and
-  network, with a self preview
-- Code tools: test cases (input and expected output) that run all at once, with the results shown
-  to both people; Format (Prettier for JavaScript, Ruff for Python); lint squiggles as you type
-  (ESLint, Ruff); mentor review threads on lines of code that stay on their line as the code
-  changes; a history view that compares any two versions side by side, and lets the mentor put
-  an older version back for both people
-- Several files: a file tree and tabs (folders by typing `utils/math.py`), up to 20 files; Run
-  starts the file marked ▶, which can `import util` (Python) or `require('./util')` (JavaScript);
-  each person opens their own file, with a dot showing where the other is; review threads,
-  the laser pointer, history, snapshots, the replay and the AI recap all know which file
-- AI help (Google Gemini, free tier): hints for the student at three levels (a nudge, the idea, an
-  outline; never the finished code) while the mentor has them switched on; "explain this code" and
-  a Big-O estimate for the selection or the open file (also on the right-click menu); every answer
-  is shown to both people; practice problems written from the session once it has ended
-- Live captions (Web Speech API, Chrome and Edge): each person turns on captions for their own
-  speech, the other person sees the words as they are said, and the finished lines become a
-  transcript that the recap and the practice problems also read
-- Step-through for JavaScript and Python, in the style of Python Tutor: run the code one step at a
-  time and see the line about to run, the call stack with each frame's variables (changed ones
-  marked), the lists, dicts and objects they point to drawn with arrows, and what has been printed
-  so far; play, scrub or use the arrow keys. In a live session the trace is shared and both people
-  follow the same step (each can turn following off). Up to 1000 steps a trace
-- Mock interviews: each mentor keeps a question bank (`/questions`) tagged by topic and
-  difficulty, with optional starter code and private interviewer notes. In any session the mentor
-  picks a problem from the bank (or writes one there and then); the student cannot see it until it
-  is revealed, which starts the interview clock and puts the problem and starter code in the
-  editor. Afterwards the mentor scores problem solving, communication, code quality and edge cases
-  from 1 to 5, with notes, a recommendation and feedback; the student sees the report, with a
-  radar chart, once the session has ended
-- Progress (`/progress`): sessions over the past year as a heatmap, the weekly streak, the topics
-  covered (from AI recaps, revealed interview problems and practice problems), skill ratings a
-  mentor gives over time, and badges earned from real activity. A mentor sees each student's page,
-  showing only their sessions together, and rates skills there
-- Snippets (`/snippets`): your own code library. Save the selection or the open file from the
-  room's editor, or add one by hand; Postgres full-text search matches the start of words in the
-  title, tags, description and code
-- Resource boards (`/resources`): a mentor pins articles, videos, courses, problems and docs for
-  one student, who ticks them off
-- Practice interviews with an AI interviewer (`/practice`, 9R): pick a language (Python or
-  JavaScript), a difficulty and a topic; Gemini writes a fresh question with a runnable starter,
-  gives up to three hints on request, and scores the code and written explanation on the mock
-  interview rubric (radar chart, recommendation, feedback), then shows what a strong answer looks
-  like. Five a day per person (`PRACTICE_PER_DAY`), to stay inside the free AI quota
-- Two-step sign-in (`/security`, 9Q): a code from an authenticator app after the password
-  (Supabase Auth MFA, TOTP, free). Optional for everyone, required for admins; an admin can
-  turn it off for someone who lost their phone (kept in the audit log)
-- Installable app and push (9P): "Install app" / "Add to Home Screen" (web app manifest and a
-  service worker), and Web Push to each device that turns it on under Notifications: every
-  notification, a reminder 10 minutes before a session, and "your mentor let you in" while you
-  wait in another tab. No paid service: our own VAPID keys and the browsers' push services
-- Search sessions (`/search`, 9O): ask in your own words ("when did we cover two pointers?").
-  It looks through the recaps, live captions and chat of the finished sessions you were in, by
-  meaning (Gemini embeddings, free tier, in pgvector), and each result opens the replay at that
-  minute (or the recap). A session is indexed a few seconds after it ends and again when its
-  recap is written; older sessions are added a few at a time as you search
-- Whiteboard (9N): Excalidraw in the live room, from "🖊 Whiteboard" in the code tools. Both
-  people draw on it at once and see each other's pointer; it is saved with the session, read-only
-  once it ends, shown in the replay (as left at the end) and in the export (a picture, and an
-  .svg to download). Excalidraw's fonts are served by the app (no CDN); pictures are left out
-- Homework (`/homework`, 9M): a mentor sets a JavaScript or Python problem for a student they
-  have had a session with: examples the student sees, hidden tests that grade it, starter code
-  and a due date. The student writes it in the browser (the draft saves itself), tries the
-  examples and hands it in; their browser runs every test and the server compares the output,
-  so hidden answers never reach the student. The mentor can run a hand-in again in their own
-  browser, comment on lines, ask for changes or mark it done; both are told by notification
-- Calendar (`/calendar`): sessions in a month view, a `.ics` file for any session, and a private
-  address calendar apps (Google, Outlook, Apple) can subscribe to
-- Export: a finished session as Markdown (agenda, goals, recap, interview report, final code,
-  bookmarks, chat), to download or print / save as PDF from the browser
-- Files in chat: attach, paste or drop images, PDFs, text and code files and zips (up to 5 MB).
-  They sit in a private Supabase Storage bucket; the server checks what each file really is from
-  its bytes and hands the two people in the session links that work for 10 minutes. Images show
-  in the chat; other files open or download
-- GitHub import: paste a public repo, folder, file or Gist address in the editor's GitHub panel
-  and the code files are added to the shared editor (up to the editor's 20 files)
-- Push to Gist: link your GitHub account once (it may only make Gists), then push the session's
-  code to a secret or public Gist of your own; pushing again updates the same Gist
-- Mentor profiles (9J): a headline, skills, languages spoken, years of experience and a time zone;
-  mentors choose whether to be listed. Students search and filter (skill, spoken language,
-  rating, day of the week), open a mentor's page with reviews, and see free start times in their
-  own time zone, taken from the mentor's weekly hours
-- Booking: the student asks for a time with a topic and a note; the mentor accepts (a session is
-  made with the student already in it) or declines with a reason; either side can cancel before
-  the start. Overlapping requests are declined automatically when one is accepted
-- Ratings: after a session ends, the student gives 1 to 5 stars and a comment (and may change it);
-  the mentor's page shows the reviews by first name. A leaderboard ranks mentors by rating (a few
-  ratings count less than many) or by sessions in the last 30 days
-- Notifications: a bell on every page, updated live, for booking requests, answers, cancellations,
-  new ratings and report outcomes; also by email through Brevo. Email can be turned off and each
-  kind muted, and times are written in the reader's own time zone
-- Trust and safety: report someone (from their mentor page or a session you shared) and block
-  them (you stop seeing and booking each other, and cannot join each other's sessions). Admins
-  get a reports queue, can suspend and unsuspend accounts (a suspended account is refused by the
-  API), and read an audit log of reports, blocks, admin actions, bookings and ratings
-- Reliability (9K): rate limits on every API route (per address) and every socket event (per
-  person); too many in a burst are answered "slow down" and the browser catches up by itself.
-  On a weak connection a call sends less video, then switches to voice only by itself, and turns
-  video back on when the connection recovers (or switch by hand; the automatic switch can be
-  turned off). Admins get a Health tab: open connections, live sessions, calls, socket latency,
-  requests, errors and rate-limit hits now and over the last 30 days, and call quality reported
-  by the browsers (round trip, packet loss, jitter, how often calls went voice only)
-- Look and reach (9L): dark, light and high-contrast themes (or follow the device), and the whole
-  interface in English or Hindi, chosen from the ◐ menu on every page and kept on the device.
-  On a phone the room shows Code, Call and Chat as tabs; the code follows the other person's
-  cursor and file until you press "Type here", and the call keeps running on the other tabs.
-  A skip link, landmarks, announced errors and chat, and every page checked with axe in all
-  three themes and both languages
+---
 
-## Stack
+## 1. Introduction
 
-| Layer | Tech |
+Learning to code with a mentor online usually means three apps at once: a video call, a chat, and a screen share where
+only one person can type. When the call ends, the code, the advice and the "aha" moments are gone. CodeDuet puts the
+whole lesson in one room. Both people type in the same file and see each other's cursor, run the code, talk face to
+face and draw on a whiteboard; afterwards the session can be replayed, summarised and searched.
+
+It started from a student brief: a 1-on-1 mentorship platform with a shared code editor, video and chat, built with
+Next.js, Express, WebRTC and Supabase. It then grew, one tested step at a time ([PLAN.md](PLAN.md)), into a complete
+product with over 30 screens: several files with tests and review comments, a step-through view of running code, mock interviews,
+homework graded by hidden tests, mentor profiles and booking, an AI practice interviewer, Hindi, and an installable
+app. Nothing in it is simulated: the numbers come from real sessions, and features that need a key say so until they
+have one.
+
+**Highlights**
+
+- One editor, two cursors: edits merge without conflicts, even after a dropped connection.
+- JavaScript and Python run in the browser, with test cases and a step-through view of variables and the call stack.
+- Peer-to-peer video with screen share, which falls back to voice by itself when the connection is weak.
+- Every session can be replayed, the code changing beside its chat, and searched by meaning.
+- Mock interviews with a hidden problem and a scoring rubric, and homework with hidden tests.
+- Safe by default: waiting room, session passwords, two-step sign-in, report and block, and an audit log.
+
+---
+
+## 2. Tech stack and why
+
+| Layer | Choice | Why this one |
+|---|---|---|
+| Web app | **Next.js 16 + React 19**, TypeScript | Required by the brief, and a good fit: server-rendered public pages, protected routes checked before they load, and a client-side room. |
+| Styling | **Tailwind CSS v3** + own design tokens | One set of colours, type and motion for the dark, light and high-contrast themes ([DESIGN.md](DESIGN.md)). v3 rather than v4: v4's native engine is blocked by Windows Smart App Control on the dev machine, v3 is pure JavaScript. |
+| Editor | **Monaco** | The editor behind VS Code, so shortcuts, highlighting and multiple files feel familiar. Served by the app, not a CDN. |
+| Shared editing | **Yjs** (CRDT) | Two people can type in the same line and both edits survive, offline included. The same document carries cursors, files and the whiteboard. |
+| Real time | **Socket.IO 4** | One connection per tab for editor updates, chat, presence and call setup, with reconnection built in. |
+| Video | **WebRTC**, peer to peer | Audio and video go straight between the two browsers, so calls cost nothing to host and never pass through the server. |
+| Running code | **Web Workers + Pyodide** | JavaScript and real CPython (WebAssembly) run on the person's own machine with no network access, so there is no server sandbox to pay for or break into. |
+| Code tools | **Prettier, ESLint, Ruff** | Formatting and lint as you type, all in the browser; Ruff is its WebAssembly build. |
+| Whiteboard | **Excalidraw** | Free and open source (MIT); its shapes sync through the session's Yjs document. |
+| API | **Node.js 24 + Express 5**, TypeScript | One language across client and server; Node runs the TypeScript directly, with no build step. Requests validated with **zod**. |
+| Database, sign-in, files | **Supabase** (Postgres, Auth, Storage) | One free project for accounts, two-step sign-in, relational data, private files, full-text search, and search by meaning with **pgvector**. |
+| AI | **Google Gemini API, free tier** | Recaps, hints, practice interviews and embeddings under one free key, with a fallback to the next model when one is busy. |
+| Notifications | **Web Push (VAPID)** + **Brevo** | Free push with no third-party account, and 300 free emails a day over HTTPS. |
+| Hosting | **Vercel** (web) + **Render** (API) | Free tiers that deploy automatically on every push to `main`. |
+| Tests | **node:test**, **Playwright**, **axe-core**, **Lighthouse** | 271 API tests, 16 browser tests that drive a mentor and a student side by side, and accessibility and performance audits. |
+
+---
+
+## 3. Use cases
+
+| Who | What they do with CodeDuet |
 |---|---|
-| Web | Next.js 16 (React 19, TypeScript), Tailwind CSS v3, Monaco Editor |
-| Code tools | Prettier, ESLint (browser build), Ruff (WebAssembly, served by the app) |
-| API | Node.js, Express 5, Socket.IO (presence, Yjs editor sync) |
-| Data | Supabase (Auth + Postgres) |
-| Calls | WebRTC with public STUN servers |
-| AI | Google Gemini API, free tier (session recap) |
-| Hosting | Vercel (web), Render (API): see [DEPLOY.md](DEPLOY.md) |
+| **A student stuck on a problem** | Joins from an invite link, as a guest if they like, presses "I'm stuck", and works through the code with the mentor in the same editor. |
+| **A mentor teaching data structures** | Starts from a template with an agenda and starter code, uses "Watch me" and "Your turn" to pass the keyboard, steps through the code to show the call stack, and draws the tree on the whiteboard. |
+| **Someone preparing for interviews** | Gets a hidden problem revealed as the clock starts, then a report scored on problem solving, communication, code quality and edge cases. With no mentor free, the AI interviewer does the same. |
+| **A mentor between sessions** | Sets homework with visible examples and hidden tests, comments on lines of the hand-in, asks for changes, and pins resources for that student. |
+| **A student looking for a mentor** | Filters by skill, spoken language, rating and day, reads reviews, and asks for a free time shown in their own time zone. |
+| **Someone revising** | Asks "when did we cover two pointers?" and lands in the replay at that minute. |
+| **The person running CodeDuet** | Answers reports, suspends accounts, reads the audit log, and watches live sessions, latency and call quality. |
 
-See [docs/architecture.md](docs/architecture.md) for the system diagram, ER diagram and design choices.
-The interface is described in [DESIGN.md](DESIGN.md), its films and pictures in [MEDIA.md](MEDIA.md),
-and the redesign, with before and after pictures, in [docs/redesign](docs/redesign/README.md).
+---
 
-## Run locally
+## 4. Research
 
-Needs Node 23.6 or newer (the API runs TypeScript directly). In the Supabase SQL Editor, run
-`db/001_init.sql` to `db/018_security.sql` once, in order (011 also makes the private `chat-files` storage bucket). For guest joining, turn on
-Authentication → Sign In / Providers → **Allow anonymous sign-ins** (free; by default Supabase
-allows 30 guest sign-ins per hour from one address). Without it, "Join as a guest" says so and
-everything else works.
+Each main choice started from how the free tools and real networks behave.
 
-The AI recap needs a free Google Gemini key (aistudio.google.com, no card) as `GEMINI_API_KEY` in
-`server/.env`; without it everything else works and the recap tab says it is not set up. On the
-free tier Google may use what is sent to improve its products (here: the session's chat and code);
-the recap screen says so before anyone presses the button. The same key gives search (9O) its
-embeddings (`GEMINI_EMBED_MODEL`, default `gemini-embedding-2`); a session's recap, captions and
-chat are sent to Google for that when it ends.
+- **Merging two people's typing.** The brief suggested both last-write-wins and Yjs. Last-write-wins loses a keystroke
+  whenever two people type at once; a CRDT keeps both and gives live cursors too, so Yjs won.
+- **Where to run strangers' code.** Running it on a server needs isolated, paid hosting. Pyodide and Web Workers run it
+  in the browser instead: network access is switched off before the program starts, and an endless loop is stopped after
+  5 seconds (JavaScript) or 10 (Python). It is also why C++, Java and Go were left out.
+- **Grading without leaking answers.** Because code runs in the student's browser, hidden tests could be read there. So
+  the browser receives only the inputs, and the server compares the output; expected answers never reach the student.
+- **Weak connections.** The call reads the browser's own statistics every 2 seconds (round trip, loss, bandwidth), sends
+  less video when they drop, then voice only, and turns video back on when they recover.
+- **Step-through.** Inspired by Python Tutor. Python is traced with `sys.settrace`; JavaScript has no equivalent, so each
+  statement is instrumented using ESLint's scope analysis, without moving any line numbers.
+- **Gemini's free tier.** Models often answer 503 "high demand" at busy times. Requests move on to the next model, limits
+  are per person, and practice still works without the AI, using problems checked by tests.
+- **Free hosting limits.** Render sleeps after 15 idle minutes, so the app shows "Waking up the server" instead of
+  looking broken. Render also has three proxies in front of the app: until that was set correctly, rate limits never
+  triggered on the live site.
+- **Accessibility and speed.** axe found no WCAG A or AA violations in 372 scans (31 pages, three themes, two languages,
+  phone and desktop). Lighthouse on desktop scores 99 for performance; on a slow phone the landing page scores 85 to 86.
 
-Push to Gist needs a free GitHub OAuth app (GitHub → Settings → Developer settings → OAuth Apps)
-with the callback URL `<API_URL>/api/github/callback` (`http://localhost:8780/api/github/callback`
-locally). Put its `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` in `server/.env`, plus
-`GITHUB_TOKEN_KEY` (32 random bytes in base64; see `.env.example`), which encrypts the stored
-tokens. Without them only that one button is off; importing public code needs nothing.
+---
 
-Email notifications use Brevo's free plan (300 emails a day). Make an API key with access to
-**Transactional email** only, verify a sender address in Brevo, and set `BREVO_API_KEY`,
-`EMAIL_FROM` (the verified sender) and `EMAIL_FROM_NAME` in `server/.env`. Without them
-notifications are in-app only.
+## 5. How it works
 
-Web Push needs no account: make a key pair once with `npx web-push generate-vapid-keys` and set
-`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (a `mailto:` or `https:` address of
-yours) in `server/.env`. The server only sends to the real push services (Google, Mozilla, Apple,
-Microsoft). On iPhone and iPad push works once CodeDuet is added to the Home Screen; private and
-incognito windows cannot get push. Push text is in English for now.
+> The pictures come from the real app with two made-up people, "Meera Iyer" and "Aarav Sharma", whose test accounts are
+> now deleted. The recap and the admin charts show sample data, and the green picture in the call is the test browser's
+> fake camera. No real person's data is shown. Every page at four widths is in [`docs/redesign/`](docs/redesign/README.md).
 
-Two-step sign-in uses Supabase Auth's TOTP factor, which every Supabase project has on by
-default: nothing to set up. Admins must turn it on under Security before the admin pages work.
+### Architecture
 
-Admins are added by hand, never through the app. Sign up normally, then in the SQL Editor:
-
-```sql
-insert into public.admins (user_id)
-select id from auth.users where email = '<your sign-in email>';
+```mermaid
+flowchart LR
+  M[Mentor's browser] -->|HTTPS| V[Vercel: Next.js app]
+  S[Student's browser] -->|HTTPS| V
+  M <-->|REST + Socket.IO, JWT| R[Render: Express API]
+  S <-->|REST + Socket.IO, JWT| R
+  M <-.->|WebRTC: video and audio| S
+  M -->|sign in| A
+  S -->|sign in| A
+  R --> A[(Supabase: Auth, Postgres, files)]
+  R -->|HTTPS| G[Google Gemini: recaps, hints, search]
+  R -->|HTTPS| B[Brevo: email]
+  R --> P[Browser push services]
 ```
 
-The Admin card then shows on that account's dashboard (`/admin`). The audit log can only be added
-to by the API; clear it from the SQL Editor if you ever need to.
+Supabase signs people in, and the API checks their token on every request and socket connection. The API holds one
+shared document per open session, passes each edit to the other person and saves it about two seconds after typing
+stops; those saves are what the replay is built from. It also passes on the messages that set up a call, but the video
+itself goes directly between the two browsers. Code never runs on the server. The full diagram, the data model and the
+design decisions are in [docs/architecture.md](docs/architecture.md).
+
+### 5.1 Front page and sign-in
+
+Visitors see a recording of a real session, demos of the main features and real counts from the database. Sign up as a
+mentor or a student; two-step sign-in with an authenticator app is optional, and required for admins. A student can also
+join a session as a guest with just a name, and save the account later.
+
+![Front page](docs/media/landing-light.webp)
+
+### 5.2 Dashboard
+
+What is coming up, recent sessions, booking requests and homework to review, with sessions, hours and streaks on top.
+Schedule a session or start one now, from a template or empty, then share its invite link.
+
+![Dashboard](docs/media/dashboard-dark.webp)
+
+### 5.3 The live room
+
+Code, video and chat on one screen. The mentor decides who types (both, "Watch me", "Your turn"), and can point with a
+laser, run a timer and bookmark a moment. The student can raise a hand or say they are stuck. Before the call, a lobby
+checks the camera, microphone and network. If the connection drops, keep typing: the edits sync when it returns.
+
+![The live room](docs/media/room-dark.webp)
+
+### 5.4 Writing, running and reviewing code
+
+Up to 20 files in tabs, in JavaScript or Python. Run them with input, check them against test cases, format them, and
+step through them one line at a time with the variables, the call stack and the objects drawn. The mentor leaves review
+threads that stay on their line as the code moves, and can compare or restore any version. Code can come in from a
+public GitHub repository. A shared whiteboard opens beside the code.
+
+### 5.5 After the session: replay, recap and search
+
+Replay how the code and the chat went, at up to 60 times the speed, skipping the quiet parts. The AI recap lists what
+was covered, where it got hard and what to do next, and can write practice problems from it. Search past sessions in
+your own words, and export a session as Markdown or PDF.
+
+![AI recap, sample data](docs/media/recap-dark.webp)
+
+### 5.6 Homework
+
+A mentor sets a problem with examples the student sees and hidden tests that grade it. The student solves it in the
+browser, where the draft saves itself, and hands it in. The mentor compares versions, comments on lines, and asks for
+changes or marks it done.
+
+![Homework with a hand-in](docs/media/homework-dark.webp)
+
+### 5.7 Interviews, with a mentor or the AI
+
+In a mock interview the mentor picks a problem from their own question bank; the student sees it only when it is
+revealed. Practice interviews work without a mentor: Gemini writes a question, gives up to three hints, and scores the
+code and the explanation on the same rubric. There are five a day, to stay inside the free quota.
+
+![Practice interview](docs/media/practice-dark.webp)
+
+### 5.8 Mentors, booking and reviews
+
+Mentors choose whether to be listed, and set weekly hours. Students filter, read reviews and ask for a time; when the
+mentor accepts, the session is created with both people in it. Notifications arrive in the app, by push and by email,
+and sessions can be added to any calendar app.
+
+![A mentor's page](docs/media/mentor-page-dark.webp)
+
+### 5.9 Progress
+
+Sessions over the past year, weekly streaks, topics covered, skill ratings from the mentor, and badges earned from real
+activity. A mentor sees a student's page with only the sessions they had together.
+
+![A student's progress, as the mentor sees it](docs/media/progress-dark.webp)
+
+### 5.10 Safety and admin
+
+Anyone can report or block someone. Admins handle reports, suspend accounts and read an audit log the API can only add
+to. The Health tab shows connections, live sessions, latency, errors and call quality.
+
+![Admin health, sample data](docs/media/admin-health-dark.webp)
+
+### 5.11 Phone, themes and Hindi
+
+On a phone the room becomes three tabs (Code, Call, Chat) and the call keeps running between them. Dark, light and
+high-contrast themes, the whole interface in English or Hindi, and an installable app with push notifications.
+
+<p>
+  <img src="docs/media/phone-dashboard-dark.webp" alt="The dashboard on a phone, dark" width="300" />
+  <img src="docs/media/phone-landing-hindi-light.webp" alt="The front page on a phone in Hindi, light" width="300" />
+</p>
+
+---
+
+## 6. Running it yourself
+
+Requires Node.js 23.6 or newer and a free Supabase project.
+
+1. In the Supabase SQL Editor, run `db/001_init.sql` to `db/018_security.sql` once, in order.
+2. Start the API and the web app:
 
 ```bash
 # API on http://localhost:8780
 cd server
-cp .env.example .env   # fill in Supabase values (step 1)
+cp .env.example .env            # fill in the Supabase values
 npm install
 npm run dev
 
-# Web app on http://localhost:5250
+# Web app on http://localhost:5250, in a second terminal
 cd client
-cp .env.example .env.local
-npm install           # also copies Monaco (public/monaco) and Excalidraw's fonts (public/excalidraw), served by the app, no CDN
+cp .env.example .env.local      # fill in the Supabase values
+npm install
 npm run dev
 ```
 
-Tests: `cd server && npm test`. Type checks: `npm run typecheck` in either folder.
+Only the Supabase values are needed to start. AI, email, push and Gists each switch on when their free key is added;
+[docs/FEATURES.md](docs/FEATURES.md#running-it-locally) explains each one, and how to make yourself an admin.
 
-End-to-end tests (Playwright, 9K): `cd client && npm run e2e`. They use the Microsoft Edge
-already installed (`E2E_CHANNEL=chrome` for Chrome, `E2E_HEADED=1` to watch), start the API and
-web app if they are not running, and run against your real Supabase project: two throwaway users
-(`cd.e2e.mentor` / `cd.e2e.student@example.com`, random passwords, email off) are created, sign
-in through the login page in two separate browser contexts, share a session (presence, chat,
-code, a video call with a fake camera, voice only, ending it) and are deleted afterwards.
-`e2e/a11y.spec.ts` (9L) scans every page with axe-core (WCAG 2.1 A and AA) in each theme and
-language, signed out, as the mentor and as the student, and the live room on a desktop and on a
-phone. `e2e/homework.spec.ts` (9M) sets homework through the form, hands it in with a bug, reviews
-it, hands in the fix and marks it done, scanning both homework pages with axe on the way.
-`e2e/whiteboard.spec.ts` (9N) draws on the board in both browsers, deletes everything from one side
-(which only works if the other side's shape arrived), and finds the board in the replay and the
-export; the room's axe scan also opens the board in each theme. `e2e/search.spec.ts` (9O) ends a
-session with a chat about two pointers, finds it from the search page and opens the replay at
-that minute. `e2e/push.spec.ts` (9P) needs Google Chrome installed (Playwright's Chromium has no
-push service): it checks the manifest, icons and service worker, turns push on in the settings,
-gets a real test push through Google's push service, and turns it off. `e2e/twostep.spec.ts` (9Q)
-makes a throwaway account, turns two-step sign-in on (it computes the codes the way an
-authenticator app does), signs in again through `/mfa`, and turns it off; it waits up to 30
-seconds for a fresh code. `e2e/practice.spec.ts` (9R) uses real Gemini: it starts an easy
-Python practice interview, runs the starter, takes a hint, explains, hands it in and checks the
-report (both screens are scanned with axe). It clears the e2e student's attempts before and after.
-
-Rate limits can be changed with `API_RATE_PER_MINUTE` (300), `API_WRITES_PER_MINUTE` (90) and
-`SOCKET_RATE_SCALE` (1; 2 doubles every socket limit) in `server/.env`.
-
-## Project layout
+Tests: `npm test` in `server/` (271 tests, no real database needed) and `npm run e2e` in `client/` (16 browser tests;
+they use your own Supabase project and delete the accounts they make).
 
 ```
-server/   Express + Socket.IO API (TypeScript, run by Node directly)
-client/   Next.js web app
-db/       SQL to run in Supabase
-docs/     Architecture and data model
+codeduet/
+├── client/              Next.js app (pages, components, Hindi strings) and browser tests
+├── server/              Express + Socket.IO API, TypeScript, and its tests
+├── db/                  SQL to run in Supabase, in order
+├── docs/FEATURES.md     every feature, setup and testing
+├── docs/architecture.md system diagram, data model and design decisions
+├── DESIGN.md            colours, type, motion and components
+├── DEPLOY.md            how the live site is set up (Vercel, Render, Supabase)
+├── PLAN.md              the step-by-step build plan
+└── render.yaml          Render blueprint for the API
 ```
+
+---
+
+## 7. Conclusion
+
+CodeDuet shows that a whole mentoring relationship, not just a call, can live in one place: the lesson itself, a replay
+of it, the homework after it, the interview practice and the progress over months. Keeping the heavy work in the browser
+(running code, video, formatting) is what lets it run end to end on free services: Vercel, Render, Supabase, Gemini and
+Brevo.
+
+**Known limits.** The free API server sleeps after 15 idle minutes, so the first visit after that can take up to a
+minute. Calls use STUN only, so on some company and mobile networks two people can't connect by video; the editor and
+chat still work. The AI features work locally but are not confirmed on the live site yet, because Google refuses Gemini
+requests from some hosting regions. Password reset emails need an SMTP provider set up in Supabase. The app is tested in
+Chrome and Edge, not yet in Firefox or Safari. The privacy policy and terms are drafts that need a legal review before
+real users sign up.
+
+**What's next.** A "Delete my account" button, a lighter landing page for slow phones, browser tests in Firefox and
+Safari's engine, and a TURN server for strict networks.
