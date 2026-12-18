@@ -303,7 +303,9 @@ export function createGithub(deps: GithubDeps) {
   function failed(res: Response, what: string): never {
     if (res.status === 404) throw new HttpError(404, 'github_not_found', `GitHub could not find that ${what} (it may be private)`);
     if (res.status === 403 || res.status === 429) throw new HttpError(429, 'github_rate_limited', 'GitHub is limiting requests right now; try again in a while');
-    throw new HttpError(502, 'github_error', `GitHub could not return the ${what}`);
+    // Anything else is unexpected: keep GitHub's answer in the server log, and show its number.
+    console.warn(`GitHub answered ${res.status} for the ${what} (${res.url || 'no address'}; request ${res.headers.get('x-github-request-id') ?? '-'})`);
+    throw new HttpError(502, 'github_error', `GitHub could not return the ${what} (GitHub answered ${res.status})`);
   }
 
   async function tokenOf(userId: string) {
