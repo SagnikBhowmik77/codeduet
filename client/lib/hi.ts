@@ -1364,6 +1364,7 @@ export const HI: Record<string, string> = {
   "Could not prepare the code for stepping.": "क़दम-दर-क़दम चलाने के लिए कोड तैयार नहीं हो सका।",
   "Stopped: the program printed too much output.": "रोका गया: प्रोग्राम ने बहुत ज़्यादा आउटपुट छापा।",
   "Could not start JavaScript.": "JavaScript शुरू नहीं हो सका।",
+  "Could not start JavaScript. Check your connection and press Run again.": "JavaScript शुरू नहीं हो सका। अपना कनेक्शन जाँचें और Run फिर से दबाएँ।",
   "Stopped.": "रोका गया।",
   "The trace could not be read.": "ट्रेस पढ़ा नहीं जा सका।",
   "The program ended without a trace.": "प्रोग्राम बिना ट्रेस के ख़त्म हुआ।",

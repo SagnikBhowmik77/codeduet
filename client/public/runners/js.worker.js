@@ -215,6 +215,9 @@ self.addEventListener('unhandledrejection', (e) => {
 
 self.onmessage = async (e) => {
   self.onmessage = null; // one program per worker
+  // The page starts its time limit now, not when it made the worker: loading this file over a
+  // slow connection is not the program's running time.
+  postMessage({ type: 'started' });
   const { code, stdin } = e.data;
   // Loaded before the network is switched off below.
   if (e.data.mode === 'trace') {

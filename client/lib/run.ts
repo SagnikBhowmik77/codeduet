@@ -23,6 +23,9 @@ export type RunResult = {
 
 // Time limits, counted from when the program starts (not while Python is loading).
 export const TIME_LIMIT_MS: Record<Language, number> = { javascript: 5_000, python: 10_000 };
+// The JavaScript runner says "started" once its file has loaded; if it never does, give up.
+const JS_START_LIMIT_MS = 20_000;
+const JS_START_FAILED = 'Could not start JavaScript. Check your connection and press Run again.';
 
 // What the server accepts (see server/src/run.ts); longer output is cut before sharing.
 const SHARE_MAX_LINES = 500;
@@ -81,10 +84,13 @@ function runLocally(language: Language, code: string, stdin: string, onLine: (l:
   let over = false;
   let worker: Worker | null = null;
 
+  let startup: ReturnType<typeof setTimeout> | null = null;
+
   const end = (status: RunStatus, truncated = false) => {
     if (over) return;
     over = true;
     if (timer) clearTimeout(timer);
+    if (startup) clearTimeout(startup);
     worker?.removeEventListener('message', onMessage);
     const durationMs = started ? performance.now() - started : 0;
     if (language === 'javascript') worker?.terminate(); // one program per worker
@@ -93,6 +99,8 @@ function runLocally(language: Language, code: string, stdin: string, onLine: (l:
   };
 
   const begin = () => {
+    if (timer || over) return;
+    if (startup) clearTimeout(startup);
     started = performance.now();
     onPhase('running');
     timer = setTimeout(() => {
@@ -120,7 +128,12 @@ function runLocally(language: Language, code: string, stdin: string, onLine: (l:
       onLine({ stream: 'err', text: 'Could not start JavaScript.' });
       end('error');
     });
-    begin();
+    // The time limit starts when the worker says "started" (begin), after its file has loaded.
+    onPhase('running');
+    startup = setTimeout(() => {
+      onLine({ stream: 'err', text: JS_START_FAILED });
+      end('error');
+    }, JS_START_LIMIT_MS);
     worker.postMessage({ code, stdin, files: ws?.files, entry: ws?.entry });
   } else {
     onPhase('loading');
@@ -331,16 +344,20 @@ export function traceLocally(
   let timer: ReturnType<typeof setTimeout> | null = null;
   let over = false;
 
+  let startup: ReturnType<typeof setTimeout> | null = null;
   const end = (outcome: TraceOutcome, kill: boolean) => {
     if (over) return;
     over = true;
     if (timer) clearTimeout(timer);
+    if (startup) clearTimeout(startup);
     worker?.removeEventListener('message', onMessage);
     if (language === 'javascript') worker?.terminate();
     else if (kill) killPython();
     finish(outcome);
   };
   const begin = () => {
+    if (timer || over) return;
+    if (startup) clearTimeout(startup);
     onPhase('running');
     timer = setTimeout(
       () => end({ ok: false, error: `Stopped: the program ran for more than ${TRACE_TIME_LIMIT_MS[language] / 1000} seconds without finishing.` }, true),
@@ -373,7 +390,8 @@ export function traceLocally(
       e.preventDefault();
       end({ ok: false, error: 'Could not start JavaScript.' }, true);
     });
-    begin();
+    onPhase('running');
+    startup = setTimeout(() => end({ ok: false, error: JS_START_FAILED }, true), JS_START_LIMIT_MS);
     worker.postMessage({ mode: 'trace', code, stdin, files: ws.files, entry: ws.entry, traceNames });
   } else {
     onPhase('loading');
