@@ -1,7 +1,7 @@
 import { test, after, before, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { fakeWorld, json, profile, startServer } from './helpers.ts';
+import { fakeWorld, json, makeTarGz, profile, startServer } from './helpers.ts';
 import { cleanFileName, fileType, gistName, openToken, parseGithubUrl, safeReturn, sealToken } from '../src/content.ts';
 import { bundle } from '../src/workspace.ts';
 
@@ -151,7 +151,7 @@ describe('files in chat and GitHub', () => {
   });
 
   // A small GitHub: OAuth, one public repo, and Gists.
-  const gh = { calls: [] as { method: string; url: string; body: Record<string, unknown> | null; auth: string | null }[], gists: new Map<string, Record<string, string>>(), made: 0, revoked: false };
+  const gh = { calls: [] as { method: string; url: string; body: Record<string, unknown> | null; auth: string | null }[], gists: new Map<string, Record<string, string>>(), made: 0, revoked: false, limited: false };
   function fakeGithub() {
     world.setGithub(async (input, init) => {
       const url = String(input);
@@ -161,6 +161,12 @@ describe('files in chat and GitHub', () => {
       gh.calls.push({ method, url, body, auth: headers.Authorization ?? null });
       const j = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json' } });
       if (gh.revoked && headers.Authorization && url.startsWith('https://api.github.com/repos/')) return j({ message: 'Bad credentials' }, 401);
+      if (gh.limited && url.startsWith('https://api.github.com/')) return j({ message: 'API rate limit exceeded' }, 403);
+      if (url === 'https://codeload.github.com/acme/algo/tar.gz/HEAD' || url === 'https://codeload.github.com/acme/algo/tar.gz/main') {
+        const top = url.endsWith('HEAD') ? 'algo-HEAD' : 'algo-main';
+        return new Response(new Uint8Array(makeTarGz(top, { 'README.md': '# Algo\n', 'src/sort.py': 'def sort(xs):\n    return sorted(xs)\n', 'node_modules/x/index.js': 'x', 'logo.png': PNG })));
+      }
+      if (url === 'https://codeload.github.com/acme/huge/tar.gz/HEAD') return new Response(new Uint8Array(randomBytes(11 * 1024 * 1024)));
       if (url === 'https://github.com/login/oauth/access_token') return body?.code === 'good-code' ? j({ access_token: 'gho_fake_token_123', scope: 'gist' }) : j({ error: 'bad_verification_code' });
       if (url === 'https://api.github.com/user') return headers.Authorization === 'Bearer gho_fake_token_123' ? j({ id: 42, login: 'ravi-codes' }) : j({}, 401);
       if (url === 'https://api.github.com/repos/acme/algo') return j({ default_branch: 'main' });
@@ -268,6 +274,32 @@ describe('files in chat and GitHub', () => {
     } finally {
       gh.revoked = false;
       world.githubStore.accounts.delete('mentor-1');
+    }
+  });
+
+  test('when GitHub limits requests, the repo is downloaded instead, with the same result', async () => {
+    fakeGithub();
+    const before = (await call('mentor-1', 'POST', '/github/import', { url: 'https://github.com/acme/algo' })).body.import;
+    gh.limited = true;
+    gh.calls.length = 0;
+    try {
+      const r = await call('mentor-1', 'POST', '/github/import', { url: 'https://github.com/acme/algo' });
+      assert.equal(r.status, 200);
+      assert.deepEqual(r.body.import.files, before.files);
+      assert.equal(r.body.import.skipped, before.skipped);
+      assert.equal(r.body.import.source, 'https://github.com/acme/algo/tree/HEAD');
+      assert.deepEqual(gh.calls.map((c) => [c.url, c.auth]), [
+        ['https://api.github.com/repos/acme/algo', null],
+        ['https://codeload.github.com/acme/algo/tar.gz/HEAD', null],
+      ]);
+
+      const folder = await call('mentor-1', 'POST', '/github/import', { url: 'https://github.com/acme/algo/tree/main/src' });
+      assert.deepEqual(folder.body.import.files, [{ name: 'sort.py', content: 'def sort(xs):\n    return sorted(xs)\n' }]);
+
+      assert.equal((await call('mentor-1', 'POST', '/github/import', { url: 'https://github.com/acme/missing' })).body.error.code, 'github_not_found');
+      assert.equal((await call('mentor-1', 'POST', '/github/import', { url: 'https://github.com/acme/huge' })).body.error.code, 'repo_too_large');
+    } finally {
+      gh.limited = false;
     }
   });
 

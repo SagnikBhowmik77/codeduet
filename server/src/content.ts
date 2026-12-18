@@ -8,6 +8,7 @@ import type { Attachment } from './messages.ts';
 import type { SessionService } from './sessionService.ts';
 import type { EditorHub } from './editor.ts';
 import { MAX_FILES, MAX_WORKSPACE_CHARS, unbundle, validName } from './workspace.ts';
+import { readTarGz, TarTooLarge } from './tarball.ts';
 
 // Step 9I, content in and out of a session:
 //   • files in chat: images, PDFs, text and code files and zips, kept in the private 'chat-files'
@@ -275,6 +276,10 @@ const STATE_MS = 10 * 60_000;
 const GH_API = 'https://api.github.com';
 const GH_RAW = 'https://raw.githubusercontent.com';
 const GH_WEB = 'https://github.com';
+// Whole-repo downloads, which are not counted against the API's request limit.
+const GH_CODELOAD = 'https://codeload.github.com';
+const MAX_ARCHIVE_BYTES = 10 * 1024 * 1024; // as downloaded (compressed)
+const MAX_UNPACKED_BYTES = 60 * 1024 * 1024;
 
 export function createGithub(deps: GithubDeps) {
   const http = deps.fetch ?? fetch;
@@ -350,8 +355,93 @@ export function createGithub(deps: GithubDeps) {
     }
   }
 
-  // Files from a repo or folder: the git tree, then each file's text, within the editor's limits.
+  // Which files of a repo or folder to take: code files the editor can open, outside SKIP_DIRS,
+  // shallow ones first. `skipped` counts the rest (files in SKIP_DIRS are not even counted).
+  function choose(entries: { path: string; size: number | null }[], folder: string) {
+    const prefix = folder ? `${folder.replace(/\/+$/, '')}/` : '';
+    const wanted: { path: string; name: string }[] = [];
+    let skipped = 0;
+    for (const e of entries) {
+      if (!e.path.startsWith(prefix)) continue;
+      const name = e.path.slice(prefix.length);
+      const parts = name.split('/');
+      if (parts.some((p) => SKIP_DIRS.has(p))) continue;
+      const ext = extOf(parts[parts.length - 1]);
+      const ok = IMPORT_EXTS.has(ext) && e.size !== null && e.size <= MAX_IMPORT_FILE && validName(name);
+      if (!ok) {
+        skipped += 1;
+        continue;
+      }
+      wanted.push({ path: e.path, name });
+    }
+    if (!wanted.length) throw new HttpError(422, 'nothing_to_import', 'No code files there that the editor can open');
+    wanted.sort((a, b) => a.name.split('/').length - b.name.split('/').length || a.name.localeCompare(b.name));
+    return { wanted, skipped };
+  }
+
+  // Their text, up to the editor's limits (MAX_FILES files, MAX_WORKSPACE_CHARS in all).
+  async function gather(wanted: { path: string; name: string }[], skippedBefore: number, read: (path: string) => Promise<string | null>) {
+    const files: ImportedFile[] = [];
+    let skipped = skippedBefore;
+    let chars = 0;
+    for (const w of wanted) {
+      if (files.length >= MAX_FILES) {
+        skipped += 1;
+        continue;
+      }
+      const content = await read(w.path);
+      if (content === null || chars + content.length > MAX_WORKSPACE_CHARS) {
+        skipped += 1;
+        continue;
+      }
+      chars += content.length;
+      files.push({ name: w.name, content });
+    }
+    if (!files.length) throw new HttpError(422, 'nothing_to_import', 'Those files are too large for the editor');
+    return { files, skipped };
+  }
+
+  // A repo or folder. GitHub's API gives the file list; when its request limit is used up (it is
+  // shared by everyone on the server's address) the whole repo is downloaded instead, which needs
+  // no key and is not limited.
   async function importTree(t: Extract<GithubTarget, { kind: 'tree' }>, token: string | null): Promise<Import> {
+    try {
+      return await importTreeApi(t, token);
+    } catch (err) {
+      if (err instanceof HttpError && err.code === 'github_rate_limited') return importTreeArchive(t);
+      throw err;
+    }
+  }
+
+  async function importTreeArchive(t: Extract<GithubTarget, { kind: 'tree' }>): Promise<Import> {
+    const ref = t.ref ?? 'HEAD';
+    const res = await call(`${GH_CODELOAD}/${t.owner}/${t.repo}/tar.gz/${encodeURIComponent(ref)}`, { token: null });
+    if (!res.ok) failed(res, 'repository');
+    const tooLarge = () => new HttpError(422, 'repo_too_large', 'That repository is too large to download right now; paste the address of one file in it, or try again in a while');
+    const gz = await readCapped(res, MAX_ARCHIVE_BYTES);
+    if (!gz) throw tooLarge();
+    let entries;
+    try {
+      entries = await readTarGz(gz, MAX_UNPACKED_BYTES);
+    } catch (err) {
+      if (err instanceof TarTooLarge) throw tooLarge();
+      throw new HttpError(502, 'github_error', 'GitHub sent a download that could not be read');
+    }
+    // Every path starts with one folder, "<repo>-<ref>/".
+    const byPath = new Map<string, Buffer>();
+    for (const e of entries) {
+      const slash = e.path.indexOf('/');
+      if (slash > 0 && slash < e.path.length - 1) byPath.set(e.path.slice(slash + 1), e.data);
+    }
+    const { wanted, skipped } = choose([...byPath].map(([path, data]) => ({ path, size: data.length })), t.path);
+    const got = await gather(wanted, skipped, async (p) => {
+      const buf = byPath.get(p)!;
+      return buf.length <= MAX_IMPORT_FILE && isText(buf) ? buf.toString('utf8') : null;
+    });
+    return { source: `${GH_WEB}/${t.owner}/${t.repo}/tree/${ref}${t.path ? `/${t.path}` : ''}`, ...got };
+  }
+
+  async function importTreeApi(t: Extract<GithubTarget, { kind: 'tree' }>, token: string | null): Promise<Import> {
     const base = `${GH_API}/repos/${t.owner}/${t.repo}`;
     let ref = t.ref;
     if (!ref) {
@@ -363,42 +453,44 @@ export function createGithub(deps: GithubDeps) {
     const r = await readPublic(`${base}/git/trees/${encodeURIComponent(ref)}?recursive=1`, token);
     if (!r.ok) failed(r, 'repository');
     const tree = (await r.json()) as { tree?: { path?: unknown; type?: unknown; size?: unknown }[] };
-    const prefix = t.path ? `${t.path.replace(/\/+$/, '')}/` : '';
-    const wanted: { path: string; name: string }[] = [];
-    let skipped = 0;
-    for (const e of tree.tree ?? []) {
-      if (e.type !== 'blob' || typeof e.path !== 'string' || !e.path.startsWith(prefix)) continue;
-      const name = e.path.slice(prefix.length);
-      const parts = name.split('/');
-      if (parts.some((p) => SKIP_DIRS.has(p))) continue;
-      const ext = extOf(parts[parts.length - 1]);
-      const ok = IMPORT_EXTS.has(ext) && typeof e.size === 'number' && e.size <= MAX_IMPORT_FILE && validName(name);
-      if (!ok) {
-        skipped += 1;
-        continue;
-      }
-      wanted.push({ path: e.path, name });
+    const blobs = (tree.tree ?? [])
+      .filter((e): e is { path: string; type: 'blob'; size?: unknown } => e.type === 'blob' && typeof e.path === 'string')
+      .map((e) => ({ path: e.path, size: typeof e.size === 'number' ? e.size : null }));
+    const { wanted, skipped } = choose(blobs, t.path);
+    const branch = ref;
+    const got = await gather(wanted, skipped, async (p) => {
+      const res = await call(`${GH_RAW}/${t.owner}/${t.repo}/${encodeURIComponent(branch)}/${p.split('/').map(encodeURIComponent).join('/')}`, { token: null });
+      return res.ok ? text(res) : null;
+    });
+    return { source: `${GH_WEB}/${t.owner}/${t.repo}/tree/${ref}${t.path ? `/${t.path}` : ''}`, ...got };
+  }
+
+  // A response body of at most max bytes; null when it is bigger (the download is stopped).
+  async function readCapped(res: Response, max: number): Promise<Buffer | null> {
+    const declared = Number(res.headers.get('content-length'));
+    if (declared > max) {
+      await res.body?.cancel().catch(() => {});
+      return null;
     }
-    if (!wanted.length) throw new HttpError(422, 'nothing_to_import', 'No code files there that the editor can open');
-    wanted.sort((a, b) => a.name.split('/').length - b.name.split('/').length || a.name.localeCompare(b.name));
-    const files: ImportedFile[] = [];
-    let chars = 0;
-    for (const w of wanted) {
-      if (files.length >= MAX_FILES) {
-        skipped += 1;
-        continue;
+    if (!res.body) return Buffer.alloc(0);
+    const reader = res.body.getReader();
+    const parts: Uint8Array[] = [];
+    let total = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.length;
+        if (total > max) {
+          await reader.cancel().catch(() => {});
+          return null;
+        }
+        parts.push(value);
       }
-      const res = await call(`${GH_RAW}/${t.owner}/${t.repo}/${encodeURIComponent(ref)}/${w.path.split('/').map(encodeURIComponent).join('/')}`, { token: null });
-      const content = res.ok ? await text(res) : null;
-      if (content === null || chars + content.length > MAX_WORKSPACE_CHARS) {
-        skipped += 1;
-        continue;
-      }
-      chars += content.length;
-      files.push({ name: w.name, content });
+    } catch {
+      throw new HttpError(502, 'github_unreachable', 'Could not reach GitHub, try again');
     }
-    if (!files.length) throw new HttpError(422, 'nothing_to_import', 'Those files are too large for the editor');
-    return { source: `${GH_WEB}/${t.owner}/${t.repo}/tree/${ref}${t.path ? `/${t.path}` : ''}`, files, skipped };
+    return Buffer.concat(parts);
   }
 
   return {

@@ -1,4 +1,5 @@
 import { createServer, type Server } from 'node:http';
+import { gzipSync } from 'node:zlib';
 import type { AddressInfo } from 'node:net';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type CryptoKey } from 'jose';
 import { io as connect, type Socket } from 'socket.io-client';
@@ -355,4 +356,46 @@ export async function startServer(
 
 export async function json(res: Response) {
   return { status: res.status, body: await res.json() };
+}
+
+// A .tar.gz the way GitHub's repo downloads are made: a pax global header with the commit, one
+// top folder, and a pax 'path' record for names longer than 100 characters.
+export function makeTarGz(top: string, files: Record<string, string | Buffer>): Buffer {
+  const blocks: Buffer[] = [];
+  const pad = (b: Buffer) => Buffer.concat([b, Buffer.alloc((512 - (b.length % 512)) % 512)]);
+  const header = (name: string, size: number, type: string) => {
+    const h = Buffer.alloc(512);
+    h.write(name.slice(0, 100), 0, 'utf8');
+    h.write('0000644\0', 100);
+    h.write(`${size.toString(8).padStart(11, '0')}\0`, 124);
+    h.write('00000000000\0', 136);
+    h.write(type, 156);
+    h.write('ustar\0', 257);
+    h.write('00', 263);
+    h.fill(0x20, 148, 156);
+    let sum = 0;
+    for (const x of h) sum += x;
+    h.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148);
+    return h;
+  };
+  const pax = (key: string, value: string) => {
+    const body = ` ${key}=${value}\n`;
+    let len = body.length + 1;
+    while (`${len}${body}`.length !== len) len += 1;
+    return Buffer.from(`${len}${body}`);
+  };
+  const g = pax('comment', 'abc123');
+  blocks.push(header('pax_global_header', g.length, 'g'), pad(g));
+  blocks.push(header(`${top}/`, 0, '5'));
+  for (const [name, content] of Object.entries(files)) {
+    const full = `${top}/${name}`;
+    const data = Buffer.isBuffer(content) ? content : Buffer.from(content);
+    if (full.length > 100) {
+      const p = pax('path', full);
+      blocks.push(header('pax_header', p.length, 'x'), pad(p));
+    }
+    blocks.push(header(full, data.length, '0'), pad(data));
+  }
+  blocks.push(Buffer.alloc(1024));
+  return gzipSync(Buffer.concat(blocks));
 }
