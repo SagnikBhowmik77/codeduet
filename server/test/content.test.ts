@@ -151,7 +151,7 @@ describe('files in chat and GitHub', () => {
   });
 
   // A small GitHub: OAuth, one public repo, and Gists.
-  const gh = { calls: [] as { method: string; url: string; body: Record<string, unknown> | null; auth: string | null }[], gists: new Map<string, Record<string, string>>(), made: 0 };
+  const gh = { calls: [] as { method: string; url: string; body: Record<string, unknown> | null; auth: string | null }[], gists: new Map<string, Record<string, string>>(), made: 0, revoked: false };
   function fakeGithub() {
     world.setGithub(async (input, init) => {
       const url = String(input);
@@ -160,6 +160,7 @@ describe('files in chat and GitHub', () => {
       const headers = (init?.headers ?? {}) as Record<string, string>;
       gh.calls.push({ method, url, body, auth: headers.Authorization ?? null });
       const j = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json' } });
+      if (gh.revoked && headers.Authorization && url.startsWith('https://api.github.com/repos/')) return j({ message: 'Bad credentials' }, 401);
       if (url === 'https://github.com/login/oauth/access_token') return body?.code === 'good-code' ? j({ access_token: 'gho_fake_token_123', scope: 'gist' }) : j({ error: 'bad_verification_code' });
       if (url === 'https://api.github.com/user') return headers.Authorization === 'Bearer gho_fake_token_123' ? j({ id: 42, login: 'ravi-codes' }) : j({}, 401);
       if (url === 'https://api.github.com/repos/acme/algo') return j({ default_branch: 'main' });
@@ -248,6 +249,26 @@ describe('files in chat and GitHub', () => {
     assert.deepEqual(one.body.import.files.map((f: { name: string }) => f.name), ['sort.py']);
     assert.equal((await call('mentor-1', 'POST', '/github/import', { url: 'https://github.com/acme/missing' })).body.error.code, 'github_not_found');
     assert.equal((await call('mentor-1', 'POST', '/github/import', { url: 'http://169.254.169.254/latest' })).body.error.code, 'bad_github_url');
+  });
+
+  test('importing still works when GitHub turns away the linked account token', async () => {
+    fakeGithub();
+    const c = await call('mentor-1', 'POST', '/github/connect', {});
+    const state = new URL(c.body.url).searchParams.get('state')!;
+    await fetch(`${api.base}/api/github/callback?code=good-code&state=${state}`, { redirect: 'manual' });
+    assert.equal(world.githubStore.accounts.has('mentor-1'), true);
+    gh.revoked = true;
+    gh.calls.length = 0;
+    try {
+      const r = await call('mentor-1', 'POST', '/github/import', { url: 'https://github.com/acme/algo' });
+      assert.equal(r.status, 200);
+      assert.deepEqual(r.body.import.files.map((f: { name: string }) => f.name), ['README.md', 'src/sort.py']);
+      const repo = gh.calls.filter((x) => x.url === 'https://api.github.com/repos/acme/algo').map((x) => x.auth);
+      assert.deepEqual(repo, ['Bearer gho_fake_token_123', null], 'tried with the token, then without');
+    } finally {
+      gh.revoked = false;
+      world.githubStore.accounts.delete('mentor-1');
+    }
   });
 
   test('pushing to a Gist makes one, then keeps it in step with the code', async () => {

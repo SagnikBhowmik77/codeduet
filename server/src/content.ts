@@ -300,6 +300,14 @@ export function createGithub(deps: GithubDeps) {
     }
   }
 
+  // Reading public code. A linked account's token only raises GitHub's request limit, so when
+  // GitHub turns it away (revoked, expired, or the OAuth app changed) ask again without it.
+  async function readPublic(url: string, token: string | null) {
+    const res = await call(url, { token });
+    if (res.status !== 401 || !token) return res;
+    return call(url, { token: null });
+  }
+
   function failed(res: Response, what: string): never {
     if (res.status === 404) throw new HttpError(404, 'github_not_found', `GitHub could not find that ${what} (it may be private)`);
     if (res.status === 403 || res.status === 429) throw new HttpError(429, 'github_rate_limited', 'GitHub is limiting requests right now; try again in a while');
@@ -347,12 +355,12 @@ export function createGithub(deps: GithubDeps) {
     const base = `${GH_API}/repos/${t.owner}/${t.repo}`;
     let ref = t.ref;
     if (!ref) {
-      const r = await call(base, { token });
+      const r = await readPublic(base, token);
       if (!r.ok) failed(r, 'repository');
       ref = String(((await r.json()) as { default_branch?: unknown }).default_branch ?? 'main');
       if (!REF.test(ref)) throw new HttpError(502, 'github_error', 'GitHub returned an unexpected branch name');
     }
-    const r = await call(`${base}/git/trees/${encodeURIComponent(ref)}?recursive=1`, { token });
+    const r = await readPublic(`${base}/git/trees/${encodeURIComponent(ref)}?recursive=1`, token);
     if (!r.ok) failed(r, 'repository');
     const tree = (await r.json()) as { tree?: { path?: unknown; type?: unknown; size?: unknown }[] };
     const prefix = t.path ? `${t.path.replace(/\/+$/, '')}/` : '';
@@ -458,7 +466,7 @@ export function createGithub(deps: GithubDeps) {
         return { source: `${GH_WEB}/${target.owner}/${target.repo}/blob/${target.ref}/${target.path}`, files: [{ name, content }], skipped: 0 };
       }
       if (target.kind === 'gist') {
-        const res = await call(`${GH_API}/gists/${target.id}`, { token });
+        const res = await readPublic(`${GH_API}/gists/${target.id}`, token);
         if (!res.ok) failed(res, 'Gist');
         const g = (await res.json()) as { html_url?: unknown; files?: Record<string, { content?: unknown; truncated?: unknown }> };
         const files: ImportedFile[] = [];
