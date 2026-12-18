@@ -18,6 +18,7 @@ function importExample(files: FileInfo[]) {
   if (langs.includes('lua')) return 'require "util"';
   if (langs.includes('ruby')) return 'require_relative "util"';
   if (langs.includes('php')) return "require 'util.php';";
+  if (langs.includes('go')) return 'package main files in the same folder need no import';
   if (langs.includes('c') || langs.includes('cpp')) return '#include "util.h"';
   return "require('./util')";
 }

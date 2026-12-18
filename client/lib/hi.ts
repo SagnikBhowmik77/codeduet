@@ -2923,6 +2923,7 @@ export const HI: Record<string, string> = {
   "Mentors are independent people. CodeDuet does not check their qualifications.": "मेंटर स्वतंत्र लोग हैं। CodeDuet उनकी योग्यता की जाँच नहीं करता।",
   "Changes": "बदलाव",
   "These terms can change. The date at the top shows the latest version.": "ये शर्तें बदल सकती हैं। ऊपर की तारीख़ सबसे नया संस्करण बताती है।",
+  "package main files in the same folder need no import": "उसी फ़ोल्डर की package main फ़ाइलों को import करने की ज़रूरत नहीं",
   "Coming soon": "जल्द आ रहा है",
   "Waking up the server. This can take about a minute.": "सर्वर चालू हो रहा है। इसमें लगभग एक मिनट लग सकता है।",
   "The server is ready.": "सर्वर तैयार है।",

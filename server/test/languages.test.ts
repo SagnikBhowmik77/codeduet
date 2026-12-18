@@ -6,7 +6,8 @@ import { defaultName } from '../src/workspace.ts';
 import { getTemplate, templateStarter } from '../src/templates.ts';
 
 test('every language has a label, a first file and a starter in its own comment style', () => {
-  assert.deepEqual([...LANGUAGES], ['javascript', 'python', 'typescript', 'lua', 'sql', 'c', 'cpp', 'ruby', 'php']);
+  assert.deepEqual([...LANGUAGES], ['javascript', 'python', 'typescript', 'lua', 'sql', 'c', 'cpp', 'ruby', 'php', 'go']);
+  assert.match(STARTER.go, /^package main\n\n\/\/ Shared editor[\s\S]*func main\(\) \{/);
   assert.match(STARTER.php, /^<\?php\n\/\/ Shared editor/);
   assert.equal(defaultName('cpp'), 'main.cpp');
   assert.match(STARTER.c, /^\/\/ Write C here\.\n\n#include <stdio\.h>\n\nint main\(void\)/m);

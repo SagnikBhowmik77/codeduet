@@ -17,7 +17,7 @@ import { EmptyState, PageHeader } from './ui/States';
 // Your snippet library (step 9H, redesigned in phase 6): code worth keeping, from sessions or written
 // here, found again by words in the title, tags, description or the code itself.
 
-const LANGUAGES = ['javascript', 'python', 'typescript', 'lua', 'sql', 'c', 'cpp', 'ruby', 'php', 'text'];
+const LANGUAGES = ['javascript', 'python', 'typescript', 'lua', 'sql', 'c', 'cpp', 'ruby', 'php', 'go', 'text'];
 const LANG_NAME: Record<string, string> = { javascript: 'JavaScript', python: 'Python', typescript: 'TypeScript', lua: 'Lua', sql: 'SQL', text: 'Text' };
 const langName = (l: string) => LANG_NAME[l] ?? l;
 const EMPTY: SnippetInput = { title: '', description: '', language: 'javascript', code: '', tags: [] };

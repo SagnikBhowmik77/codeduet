@@ -2,7 +2,7 @@
 // this browser (public/runners/*.worker.js), never on the server. Keep the list the same as
 // server/src/languages.ts and the database rule (db/019).
 
-export const LANGUAGES = ['javascript', 'python', 'typescript', 'lua', 'sql', 'c', 'cpp', 'ruby', 'php'] as const;
+export const LANGUAGES = ['javascript', 'python', 'typescript', 'lua', 'sql', 'c', 'cpp', 'ruby', 'php', 'go'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 export type LanguageInfo = {
@@ -30,6 +30,8 @@ export const LANGUAGE_INFO: Record<Language, LanguageInfo> = {
   ruby: { label: 'Ruby', ext: 'rb', monaco: 'ruby', comment: '#', worker: '/runners/ruby.worker.js', module: true, startLimitMs: 120_000, timeLimitMs: 5_000, input: true, multiFile: true, tools: false },
   // PHP: the PHP 8.4 interpreter compiled to WebAssembly (about 12 MB the first time, then cached).
   php: { label: 'PHP', ext: 'php', monaco: 'php', comment: '//', worker: '/runners/php.worker.js', module: true, startLimitMs: 120_000, timeLimitMs: 5_000, input: true, multiFile: true, tools: false },
+  // Go: Yaegi, the Go interpreter, compiled to WebAssembly (about 8 MB the first time, then cached).
+  go: { label: 'Go', ext: 'go', monaco: 'go', comment: '//', worker: '/runners/go.worker.js', module: true, startLimitMs: 120_000, timeLimitMs: 10_000, input: true, multiFile: true, tools: false },
   // C and C++: Clang compiles in the browser; the first run downloads it (about 27 MB, then cached).
   c: { label: 'C', ext: 'c', monaco: 'c', comment: '//', worker: '/runners/wasi.worker.js', compiled: true, startLimitMs: 180_000, timeLimitMs: 5_000, input: true, multiFile: true, tools: false },
   cpp: { label: 'C++', ext: 'cpp', monaco: 'cpp', comment: '//', worker: '/runners/wasi.worker.js', compiled: true, startLimitMs: 180_000, timeLimitMs: 5_000, input: true, multiFile: true, tools: false },

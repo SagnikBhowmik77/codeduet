@@ -23,7 +23,7 @@ export function SoonLanguages() {
   const t = useT();
   return (
     <optgroup label={t('Coming soon')}>
-      {['Go', 'Java', 'Rust', 'C#'].map((l) => (
+      {['Java', 'Rust', 'C#'].map((l) => (
         <option key={l} disabled>
           {l}
         </option>
