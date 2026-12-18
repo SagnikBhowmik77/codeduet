@@ -129,14 +129,24 @@ console.groupCollapsed = console.group;
 
 // The program runs inside a generated function: its header takes 2 lines and the 'use strict'
 // line one more, so line numbers in stack traces are 3 more than in the editor.
+// Each file is named in stack traces by its "//# sourceURL=" (see onmessage); the first frame in
+// one of the session's files is where the error happened.
 const WRAPPER_LINES = 3;
-function lineOf(err) {
-  const m = /<anonymous>:(\d+):(\d+)/.exec(String(err && err.stack));
-  return m ? Number(m[1]) - WRAPPER_LINES : null;
+let entryFile = 'main.js';
+const userFiles = new Set();
+function placeOf(err) {
+  for (const [, name, line] of String(err && err.stack).matchAll(/([^\s()]+):(\d+):\d+/g)) {
+    if (userFiles.has(name) || name === '<anonymous>') {
+      const n = Number(line) - WRAPPER_LINES;
+      return n > 0 ? { name, line: n } : null;
+    }
+  }
+  return null;
 }
 function describeError(err) {
-  const line = lineOf(err);
-  return `${err.name}: ${err.message}${line && line > 0 ? ` (line ${line})` : ''}`;
+  const at = placeOf(err);
+  const where = !at ? '' : at.name === entryFile || at.name === '<anonymous>' ? ` (line ${at.line})` : ` (${at.name} line ${at.line})`;
+  return `${err.name}: ${err.message}${where}`;
 }
 
 let failed = false;
@@ -218,7 +228,32 @@ self.onmessage = async (e) => {
   // The page starts its time limit now, not when it made the worker: loading this file over a
   // slow connection is not the program's running time.
   postMessage({ type: 'started' });
-  const { code, stdin } = e.data;
+  let { code } = e.data;
+  const { stdin } = e.data;
+  // TypeScript: Sucrase removes the types (and turns import/export into require) without moving
+  // any line, so errors keep the editor's line numbers. Types are not checked here; the editor
+  // underlines type errors. Loaded before the network is switched off below.
+  let toJs = null;
+  if (e.data.lang === 'typescript') {
+    try {
+      importScripts('/runtimes/ts/sucrase.js');
+    } catch {
+      emit('err', 'Could not start TypeScript. Check your connection and press Run again.');
+      stopped = true;
+      postMessage({ type: 'done', status: 'error' });
+      return;
+    }
+    toJs = (src) => self.sucrase.transform(src, { transforms: ['typescript', 'imports'], disableESTransforms: true }).code;
+    try {
+      code = toJs(String(code ?? ''));
+    } catch (err) {
+      // "Unexpected token (3:5)" → "SyntaxError: Unexpected token (line 3)"
+      emit('err', `SyntaxError: ${String(err.message).replace(/\((\d+):\d+\)$/, '(line $1)')}`);
+      stopped = true;
+      postMessage({ type: 'done', status: 'error' });
+      return;
+    }
+  }
   // Loaded before the network is switched off below.
   if (e.data.mode === 'trace') {
     importScripts('/runners/js.tracer.js');
@@ -248,6 +283,9 @@ self.onmessage = async (e) => {
   // in the file, require() to use it; each file runs once and is shared after that.
   const entryName = typeof e.data.entry === 'string' ? e.data.entry : 'main.js';
   const sources = new Map((Array.isArray(e.data.files) ? e.data.files : []).map((f) => [String(f.name), String(f.content)]));
+  entryFile = entryName;
+  userFiles.add(entryName);
+  for (const name of sources.keys()) userFiles.add(name);
   const modules = new Map();
   const names = ['console', 'prompt', 'readline', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'alert', 'module', 'exports', 'require', '__t'];
   const alertFn = (m) => print('out')(m);
@@ -264,7 +302,7 @@ self.onmessage = async (e) => {
       } else parts.push(p);
     }
     const path = parts.join('/');
-    for (const c of [path, `${path}.js`, `${path}.cjs`, `${path}.mjs`, `${path}.json`, `${path}/index.js`]) if (sources.has(c)) return c;
+    for (const c of [path, `${path}.js`, `${path}.ts`, `${path}.cjs`, `${path}.mjs`, `${path}.json`, `${path}/index.js`, `${path}/index.ts`]) if (sources.has(c)) return c;
     throw new Error(`Cannot find module '${spec}' (required from ${from})`);
   };
   const requireFrom = (from) => (spec) => {
@@ -273,7 +311,8 @@ self.onmessage = async (e) => {
     if (known) return known.exports;
     const module = { exports: {} };
     modules.set(name, module);
-    const src = sources.get(name);
+    let src = sources.get(name);
+    if (toJs && name.endsWith('.ts')) src = toJs(src);
     if (name.endsWith('.json')) {
       module.exports = JSON.parse(src);
       return module.exports;

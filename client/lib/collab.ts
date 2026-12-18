@@ -5,6 +5,7 @@ import type { Socket } from 'socket.io-client';
 import * as Y from 'yjs';
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
 import type { Language, Role } from './api';
+import { isLanguage } from './languages';
 import { getSocket } from './socket';
 import { defaultName, entryOf, listFiles, MAIN, newFileId, readWorkspace, textFor, unbundle, writeWorkspace, type FileInfo } from './workspace';
 
@@ -77,7 +78,8 @@ export class Collab {
   }
 
   get language(): Language {
-    return this.meta.get('language') === 'python' ? 'python' : 'javascript';
+    const l = this.meta.get('language');
+    return isLanguage(l) ? l : 'javascript';
   }
 
   setLanguage(language: Language) {

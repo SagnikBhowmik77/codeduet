@@ -3,13 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "predev": "node scripts/copy-monaco.mjs && node scripts/copy-pyodide.mjs && node scripts/copy-ruff.mjs && node scripts/copy-excalidraw.mjs",
+    "predev": "node scripts/copy-monaco.mjs && node scripts/copy-pyodide.mjs && node scripts/copy-ruff.mjs && node scripts/copy-excalidraw.mjs && node scripts/copy-runtimes.mjs",
     "dev": "next dev -p 5250",
-    "prebuild": "node scripts/copy-monaco.mjs && node scripts/copy-pyodide.mjs && node scripts/copy-ruff.mjs && node scripts/copy-excalidraw.mjs",
+    "prebuild": "node scripts/copy-monaco.mjs && node scripts/copy-pyodide.mjs && node scripts/copy-ruff.mjs && node scripts/copy-excalidraw.mjs && node scripts/copy-runtimes.mjs",
     "build": "next build",
     "start": "next start -p 5250",
     "typecheck": "tsc --noEmit",
-    "postinstall": "node scripts/copy-monaco.mjs && node scripts/copy-pyodide.mjs && node scripts/copy-ruff.mjs && node scripts/copy-excalidraw.mjs",
+    "postinstall": "node scripts/copy-monaco.mjs && node scripts/copy-pyodide.mjs && node scripts/copy-ruff.mjs && node scripts/copy-excalidraw.mjs && node scripts/copy-runtimes.mjs",
     "e2e": "playwright test"
   },
   "dependencies": {
@@ -45,7 +45,10 @@
     "react-dom": "^19.3.1",
     "socket.io-client": "^4.8.4",
     "sonner": "^2.0.8",
+    "sql.js": "^1.17.0",
+    "sucrase": "^3.35.1",
     "tailwind-merge": "^2.6.2",
+    "wasmoon": "^1.16.0",
     "y-protocols": "^1.0.7",
     "yjs": "^13.6.33"
   },

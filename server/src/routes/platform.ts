@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { HttpError } from '../errors.ts';
 import { currentUser, requireAuth, type AuthDeps } from '../middleware.ts';
 import { availabilitySchema, bookingSchema, ratingSchema, type Platform } from '../platform.ts';
+import { isLanguage } from '../languages.ts';
 
 // Step 9J part 1:
 //   /api/mentors                 discovery (?q, skill, language, minRating, day), leaderboard,
@@ -70,7 +71,8 @@ export function bookingsRouter(auth: AuthDeps, platform: Platform | null) {
     res.status(201).json({ booking: await ready(platform).book(currentUser(res), parse(bookingSchema, req.body)) });
   });
   router.post('/:id/accept', async (req, res) => {
-    const language = (req.body ?? {}).language === 'python' ? 'python' : 'javascript';
+    const asked = (req.body ?? {}).language;
+    const language = isLanguage(asked) ? asked : 'javascript';
     res.json({ booking: await ready(platform).accept(currentUser(res), String(req.params.id), language) });
   });
   router.post('/:id/decline', async (req, res) => {

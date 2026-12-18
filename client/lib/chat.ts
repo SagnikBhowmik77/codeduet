@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { chatApi, MAX_CHAT_FILE, type ApiError, type ChatMessage } from './api';
+import type { Language } from './languages';
 import { getSocket } from './socket';
 
 const PAGE = 100; // the server's page size: a full page means there may be older messages
@@ -27,7 +28,7 @@ const FILE_ERRORS: Record<string, string> = {
   files_not_configured: 'File sharing is not set up on the server yet.',
 };
 
-export type ChatDraft = { kind: 'text'; body: string } | { kind: 'code'; body: string; codeLanguage: 'javascript' | 'python' | 'plaintext' };
+export type ChatDraft = { kind: 'text'; body: string } | { kind: 'code'; body: string; codeLanguage: Language | 'plaintext' };
 
 export type ChatState = {
   messages: ChatMessage[];

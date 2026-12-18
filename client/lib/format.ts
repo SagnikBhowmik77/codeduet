@@ -1,6 +1,8 @@
 // Date and time helpers. Only used in client components after data has loaded, so the
 // browser's time zone is used and server and client never render different text.
 
+import { LANGUAGE_INFO, LANGUAGES, type Language } from './languages';
+
 export function formatWhen(iso: string) {
   const d = new Date(iso);
   const today = new Date();
@@ -35,4 +37,5 @@ export function toLocalInput(d: Date) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export const languageLabel = { javascript: 'JavaScript', python: 'Python' } as const;
+// Language names, by id (see lib/languages.ts).
+export const languageLabel = Object.fromEntries(LANGUAGES.map((l) => [l, LANGUAGE_INFO[l].label])) as Record<Language, string>;

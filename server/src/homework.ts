@@ -18,7 +18,8 @@ import type { ProfileStore } from './profiles.ts';
 // which is stored next to the student's grade. The mentor then reviews with comments on lines
 // and either asks for changes (the student submits again) or marks it done.
 
-export const LANGUAGES = ['javascript', 'python'] as const;
+import { LANGUAGES } from './languages.ts';
+export { LANGUAGES };
 export const STATUSES = ['assigned', 'submitted', 'changes_requested', 'done'] as const;
 export type HomeworkStatus = (typeof STATUSES)[number];
 export type TestStatus = 'pass' | 'fail' | 'error' | 'timeout';

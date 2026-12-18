@@ -15,6 +15,7 @@ client/public/monaco/
 # Pyodide is copied here from node_modules by scripts/copy-pyodide.mjs
 client/public/pyodide/
 client/public/ruff/
+client/public/runtimes/
 client/public/excalidraw/
 
 # Playwright (step 9K): saved test sign-ins and run output

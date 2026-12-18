@@ -527,7 +527,7 @@ function Work({ p: first, onScored }: { p: AiInterview; onScored: (p: AiIntervie
               <HomeworkEditor path={`practice-${p.id}`} value={code} language={p.language} readOnly={false} onChange={setCode} />
             </div>
             {(output !== null || running) && (
-              <pre aria-label={tr('Output')} className="max-h-48 overflow-auto border-t border-line bg-ink-950 p-3 font-mono text-xs text-ink-100">
+              <pre tabIndex={0} aria-label={tr('Output')} className="max-h-48 overflow-auto border-t border-line bg-ink-950 p-3 font-mono text-xs text-ink-100">
                 {running ? tr('Running…') : output}
               </pre>
             )}

@@ -17,7 +17,7 @@ const SPEEDS = [
   { ms: 450, label: 'Normal' },
   { ms: 120, label: 'Fast' },
 ];
-const LANGUAGE_LABEL = { javascript: 'JavaScript', python: 'Python' } as const;
+import { languageLabel as LANGUAGE_LABEL } from '@/lib/format';
 
 const hue = (id: number) => (id * 67) % 360;
 const refColor = (id: number) => `hsl(${hue(id)} 75% 68%)`;

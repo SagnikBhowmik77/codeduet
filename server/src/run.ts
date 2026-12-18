@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LANGUAGES, type Language } from './languages.ts';
 
 // Running code happens in each person's browser (JavaScript in a Web Worker, Python in Pyodide);
 // nothing is executed on the server. The server only shares what a run printed, so both people see
@@ -8,7 +9,7 @@ export const MAX_OUTPUT_LINES = 500;
 export const MAX_LINE_CHARS = 2_000;
 export const MAX_OUTPUT_CHARS = 20_000;
 
-export type RunLanguage = 'javascript' | 'python';
+export type RunLanguage = Language;
 export type RunStatus = 'ok' | 'error' | 'timeout' | 'stopped';
 export type OutputLine = { stream: 'out' | 'err'; text: string };
 
@@ -24,7 +25,7 @@ export type RunResult = {
   at: string;
 };
 
-const language = z.enum(['javascript', 'python']);
+const language = z.enum(LANGUAGES);
 
 const startSchema = z.object({ sessionId: z.string(), language }).strip();
 

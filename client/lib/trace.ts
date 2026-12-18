@@ -59,6 +59,7 @@ export async function recordTrace(
   onPhase: (p: TracePhase | 'preparing') => void,
   setStop: (stop: (() => void) | null) => void,
 ): Promise<{ ok: true; trace: Trace } | { ok: false; error: string }> {
+  if (language !== 'javascript' && language !== 'python') return { ok: false, error: 'Step through works for JavaScript and Python only' };
   const entryIndex = Math.max(0, ws.files.findIndex((f) => f.name === ws.entry));
   let files = ws.files;
   if (language === 'javascript') {

@@ -1,4 +1,5 @@
 import type { Language, TemplateId } from './sessions.ts';
+import { LANGUAGE_INFO } from './languages.ts';
 
 // Session templates (step 9B): a starting kit the mentor picks when creating a session. It fills in
 // the title and length, and seeds the agenda, the goals and the starter code of the shared editor.
@@ -11,8 +12,11 @@ export type SessionTemplate = {
   minutes: number;
   agenda: string[];
   goals: string[];
-  starter: Record<Language, string>;
+  // Written out for JavaScript and Python; other languages get a short comment to start from.
+  starter: Partial<Record<Language, string>>;
 };
+
+export const templateStarter = (t: SessionTemplate, l: Language) => t.starter[l] ?? `${LANGUAGE_INFO[l].head ?? ''}${LANGUAGE_INFO[l].comment} ${t.name}: write your ${LANGUAGE_INFO[l].label} here.\n\n${LANGUAGE_INFO[l].body ?? ''}`;
 
 export const TEMPLATES: readonly SessionTemplate[] = [
   {

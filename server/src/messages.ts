@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { HttpError } from './errors.ts';
+import type { Language } from './languages.ts';
 
 // Chat messages of a session: what people type, code snippets they share, and system messages
 // ("Ravi joined the session"), all in the `messages` table. Step 9I adds files: a 'file' message
@@ -7,7 +8,7 @@ import { HttpError } from './errors.ts';
 
 export type MessageKind = 'text' | 'code' | 'system' | 'file';
 export type Attachment = { path: string; name: string; type: string; size: number };
-export type CodeLanguage = 'javascript' | 'python' | 'plaintext';
+export type CodeLanguage = Language | 'plaintext';
 
 export type Message = {
   id: string;

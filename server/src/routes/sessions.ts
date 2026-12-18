@@ -8,7 +8,8 @@ import type { ChatService } from '../chat.ts';
 import type { RecapService } from '../recap.ts';
 import { allMessages, encodeFrames } from '../replay.ts';
 import { agendaAddSchema, agendaPatchSchema, bookmarkSchema, type RoomTools } from '../classroom.ts';
-import { getTemplate, TEMPLATE_IDS, TEMPLATES } from '../templates.ts';
+import { getTemplate, templateStarter, TEMPLATE_IDS, TEMPLATES } from '../templates.ts';
+import { LANGUAGES } from '../languages.ts';
 import { complexitySchema, explainSchema, hintSchema, practiceSchema, type Assist } from '../assist.ts';
 import { commentAddSchema, commentPatchSchema, testAddSchema, testPatchSchema, type CodeTools } from '../codeTools.ts';
 
@@ -18,7 +19,7 @@ const password = z.string().min(4).max(64);
 const createSchema = z
   .object({
     title: z.string().trim().min(1).max(120),
-    language: z.enum(['javascript', 'python']).default('javascript'),
+    language: z.enum(LANGUAGES).default('javascript'),
     // ISO 8601 with a time zone (what the browser's Date#toISOString sends). Omit for "now".
     scheduledAt: z.iso.datetime({ offset: true }).optional(),
     durationMinutes: z.number().int().optional(),
@@ -96,7 +97,7 @@ export function sessionsRouter(
     if (kit) {
       await Promise.all([
         roomTools?.seed(session.id, user.id, { agenda: kit.agenda, goals: kit.goals }),
-        editor?.seed(session.id, session.language, kit.starter[session.language]),
+        editor?.seed(session.id, session.language, templateStarter(kit, session.language)),
       ]).catch((err) => console.error(`template ${kit.id} for ${session.id}: ${(err as Error).message}`));
     }
     res.status(201).json({ session });

@@ -5,6 +5,7 @@ import { HttpError } from './errors.ts';
 import type { CurrentUser } from './middleware.ts';
 import type { SessionService, SessionView } from './sessionService.ts';
 import type { ProfileStore, Role } from './profiles.ts';
+import { languageLabel } from './languages.ts';
 
 // Learning and progress (step 9H).
 //
@@ -388,7 +389,7 @@ export function sessionEvent(s: SessionView, appUrl: string): CalendarEvent {
     start,
     end,
     summary: other ? `${s.title} (CodeDuet with ${other})` : `${s.title} (CodeDuet)`,
-    description: `${s.language === 'python' ? 'Python' : 'JavaScript'} session, ${s.durationMinutes} min. Open: ${appUrl}/session/${s.id}`,
+    description: `${languageLabel(s.language)} session, ${s.durationMinutes} min. Open: ${appUrl}/session/${s.id}`,
     url: `${appUrl}/session/${s.id}`,
     cancelled: s.status === 'cancelled',
   };

@@ -10,13 +10,14 @@ import { useCollab, type Collab, type CollabUser, type CursorState } from '@/lib
 import { bindMonaco } from '@/lib/monacoBinding';
 import { formatWhen, languageLabel } from '@/lib/format';
 import { defineTheme, useMonacoTheme } from '@/lib/monaco';
-import { useRun, warmUpPython } from '@/lib/run';
+import { useRun, warmUp } from '@/lib/run';
 import { RunPanel } from './RunPanel';
-import { SoonLanguages } from './SoonLanguages';
+import { LanguageOptions, SoonLanguages } from './SoonLanguages';
 import { formatCode, threadsOf, useComments, useTestRuns, useTests } from '@/lib/codeTools';
 import { applyText, CommentsPanel, HistoryPanel, LintBadge, TestsPanel, useCommentMarks, useLint, useModelVersion, type DiffView } from './CodeTools';
 import { FileTabs, FileTree, type Presence } from './FileTree';
-import { MAIN, monacoLanguageOf, runLanguageOf, unbundle, type FileInfo } from '@/lib/workspace';
+import { defaultName, MAIN, monacoLanguageOf, runLanguageOf, unbundle, type FileInfo } from '@/lib/workspace';
+import { hasTools, LANGUAGE_INFO } from '@/lib/languages';
 import type { RunFiles } from '@/lib/run';
 import { useAi } from '@/lib/assist';
 import { AiPanel, type CodeTarget } from './AiPanel';
@@ -130,8 +131,11 @@ export function CodeEditor({
   const activeInfo = files.list.find((f) => f.id === active) ?? files.list[0];
   const entryInfo = files.list.find((f) => f.id === files.entry) ?? files.list[0];
   // What the open file is checked and tidied as, and what Run runs the entry file with.
-  const fileLanguage = runLanguageOf(activeInfo.name);
+  const codeLanguage = runLanguageOf(activeInfo.name);
+  // Format, lint and Step through work on JavaScript and Python only.
+  const fileLanguage = codeLanguage && hasTools(codeLanguage) ? codeLanguage : null;
   const runLanguage = runLanguageOf(entryInfo.name);
+  const traceLanguage = runLanguage && hasTools(runLanguage) ? runLanguage : null;
   const presence = usePresence(collab, me.id);
   const openFile = (id: string) => {
     setActive(id);
@@ -185,8 +189,8 @@ export function CodeEditor({
   const trace = useTrace(s.id, live);
   const traceCode = () => {
     const ws = runFiles();
-    if (!ws || runner.phase || trace.phase || !runLanguage) return;
-    void trace.start(runLanguage, ws, stdin);
+    if (!ws || runner.phase || trace.phase || !traceLanguage) return;
+    void trace.start(traceLanguage, ws, stdin);
   };
   const runRef = useRef(runCode);
   useEffect(() => {
@@ -254,9 +258,9 @@ export function CodeEditor({
     return () => sub.dispose();
   }, [mounted, panel]);
 
-  // Python takes a few seconds to load the first time: start as soon as it is the language.
+  // Python and the C/C++ compiler take a while to load the first time: start as soon as they are needed.
   useEffect(() => {
-    if (runLanguage === 'python') warmUpPython();
+    if (runLanguage) warmUp(runLanguage);
   }, [runLanguage]);
 
   // Connect the editor to the shared document once both exist (and again if either is replaced).
@@ -306,6 +310,18 @@ export function CodeEditor({
 
   const onMount: OnMount = (editor, monaco) => {
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runRef.current());
+    // Monaco's JavaScript/TypeScript checker keeps its markers on a file after it stops being
+    // JavaScript (a session switched to Lua, or a model first made as JavaScript): drop them.
+    const markers = monaco.editor.onDidChangeMarkers((uris: readonly { toString(): string }[]) => {
+      for (const uri of uris) {
+        const model = monaco.editor.getModel(uri);
+        if (!model) continue;
+        for (const owner of ['javascript', 'typescript']) {
+          if (owner !== model.getLanguageId() && monaco.editor.getModelMarkers({ resource: uri, owner }).length) monaco.editor.setModelMarkers(model, owner, []);
+        }
+      }
+    });
+    editor.onDidDispose(() => markers.dispose());
     editor.addCommand(monaco.KeyMod.Shift | monaco.KeyMod.Alt | monaco.KeyCode.KeyF, () => void formatRef.current());
     // Right-click the code: ask the AI about it.
     editor.addAction({
@@ -353,7 +369,7 @@ export function CodeEditor({
               title={
                 runLanguage
                   ? tr('Run {0} in your browser (Ctrl+Enter). Both of you see the output.', files.list.length > 1 ? entryInfo.name : 'the code')
-                  : tr('{0} is not JavaScript or Python: mark a .js or .py file with ▶ in the file list', entryInfo.name)
+                  : tr('{0} is not a file Run can start: mark a code file with ▶ in the file list', entryInfo.name)
               }
               className="rounded-lg bg-student px-2.5 py-1 text-xs font-medium text-ink-950 transition hover:brightness-110 disabled:opacity-50"
             >
@@ -371,9 +387,9 @@ export function CodeEditor({
           ) : (
             <button
               onClick={traceCode}
-              disabled={!collab || status.kind === 'error' || !runLanguage || Boolean(runner.phase)}
+              disabled={!collab || status.kind === 'error' || !traceLanguage || Boolean(runner.phase)}
               title={
-                runLanguage
+                traceLanguage
                   ? tr(
                       'Run {0} one step at a time: see each line, the variables, the call stack and the objects{1}',
                       files.list.length > 1 ? entryInfo.name : 'the code',
@@ -406,8 +422,7 @@ export function CodeEditor({
             onChange={(e) => collab?.setLanguage(e.target.value as Language)}
             className="rounded-lg border border-ink-700 bg-ink-950 px-2 py-1 text-xs disabled:opacity-60"
           >
-            <option value="javascript">{tr('JavaScript')}</option>
-            <option value="python">{tr('Python')}</option>
+            <LanguageOptions />
             <SoonLanguages />
           </select>
           <button
@@ -416,15 +431,15 @@ export function CodeEditor({
             title={
               fileLanguage
                 ? tr('Tidy the layout of the whole file with {0} (Shift+Alt+F)', fileLanguage === 'javascript' ? 'Prettier' : 'Ruff')
-                : tr('Format works on .js and .py files')
+                : tr('Format works on JavaScript and Python files')
             }
             className="rounded-lg border border-ink-700 px-2.5 py-1 text-xs transition hover:border-ink-500 disabled:opacity-50"
           >
             {formatState?.kind === 'busy' ? tr('Formatting…') : formatState?.kind === 'done' ? tr('Formatted') : tr('Format')}
           </button>
-          {live && synced && onShare && mounted && <ShareSelection editor={mounted.editor} language={fileLanguage ?? language} onShare={onShare} />}
+          {live && synced && onShare && mounted && <ShareSelection editor={mounted.editor} language={codeLanguage ?? language} onShare={onShare} />}
           {live && synced && !status.readOnly && <SaveSnapshot sessionId={s.id} onSaved={() => setPanel('snapshots')} />}
-          {mounted && <SaveSnippet editor={mounted.editor} sessionId={s.id} language={fileLanguage ?? 'text'} fileName={activeInfo.name} />}
+          {mounted && <SaveSnippet editor={mounted.editor} sessionId={s.id} language={codeLanguage ?? 'text'} fileName={activeInfo.name} />}
           <GithubTools sessionId={s.id} collab={collab} canEdit={!readOnly && Boolean(collab)} onOpened={openFile} />
         </div>
       </div>
@@ -652,7 +667,7 @@ export function CodeEditor({
         </div>
       )}
       {/* Folded away while the whiteboard is open, so the board gets the whole height (the run state lives in runner). */}
-      {status.kind !== 'error' && !(boardOpen && collab) && <RunPanel session={s} meId={me.id} state={runner} stdin={stdin} onStdin={setStdin} onClear={runner.clear} />}
+      {status.kind !== 'error' && !(boardOpen && collab) && <RunPanel session={s} meId={me.id} state={runner} stdin={stdin} onStdin={setStdin} onClear={runner.clear} readsInput={runLanguage ? LANGUAGE_INFO[runLanguage].input : true} />}
     </div>
   );
 }
@@ -738,7 +753,7 @@ function useLanguage(collab: Collab | null, fallback: Language): Language {
 // The workspace's files and entry file, kept current as either person changes them (step 9D).
 function useFiles(collab: Collab | null, language: Language): { list: FileInfo[]; entry: string } {
   const [state, setState] = useState<{ list: FileInfo[]; entry: string }>({
-    list: [{ id: MAIN, name: language === 'python' ? 'main.py' : 'main.js' }],
+    list: [{ id: MAIN, name: defaultName(language) }],
     entry: MAIN,
   });
   useEffect(() => {

@@ -2,7 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { HttpError } from './errors.ts';
 import type { Role } from './profiles.ts';
 
-export type Language = 'javascript' | 'python';
+import type { Language } from './languages.ts';
+export type { Language };
 export type SessionStatus = 'scheduled' | 'live' | 'ended' | 'cancelled';
 export type TemplateId = 'dsa' | 'code_review' | 'mock_interview' | 'debugging';
 

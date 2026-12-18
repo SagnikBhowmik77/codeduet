@@ -3,7 +3,8 @@ import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwareness
 import * as decoding from 'lib0/decoding';
 import { HttpError } from './errors.ts';
 import { MAX_FRAMES, type CodeFrame, type EditorStore, type Snapshot } from './editorStore.ts';
-import type { Language, SessionStatus } from './sessions.ts';
+import type { SessionStatus } from './sessions.ts';
+import { LANGUAGE_INFO, LANGUAGES, type Language } from './languages.ts';
 import { boardSize, MAX_BOARD_ELEMENTS, readBoard, type BoardElement } from './board.ts';
 import { bundleOf, MAX_BUNDLE_CHARS, MAX_FILES, MAX_WORKSPACE_CHARS, unbundle, workspaceSize, writeWorkspace } from './workspace.ts';
 
@@ -16,14 +17,15 @@ import { bundleOf, MAX_BUNDLE_CHARS, MAX_FILES, MAX_WORKSPACE_CHARS, unbundle, w
 // Cursors and selections travel as Yjs "awareness" states. Each state must carry the sender's own
 // user id ({ user: { id, … } }), so nobody can show a cursor under somebody else's name.
 
-export const LANGUAGES: Language[] = ['javascript', 'python'];
+export { LANGUAGES };
 export const MAX_UPDATE_BYTES = 256 * 1024;
 export const MAX_SNAPSHOTS = 50;
 
-export const STARTER: Record<Language, string> = {
-  javascript: '// Shared editor: you both see every keystroke, live.\n// Write JavaScript here.\n\n',
-  python: '# Shared editor: you both see every keystroke, live.\n# Write Python here.\n\n',
+const starter = (l: Language) => {
+  const { comment, label, head = '', body = '' } = LANGUAGE_INFO[l];
+  return `${head}${comment} Shared editor: you both see every keystroke, live.\n${comment} Write ${label} here.\n\n${body}`;
 };
+export const STARTER = Object.fromEntries(LANGUAGES.map((l) => [l, starter(l)])) as Record<Language, string>;
 
 export class EditorError extends Error {
   readonly code: string;

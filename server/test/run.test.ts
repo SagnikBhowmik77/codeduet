@@ -147,7 +147,7 @@ describe('sharing runs over sockets', () => {
   test('bad input, starting too fast and stale results are refused', async () => {
     const id = await session();
     const student = await connect('student-1', id);
-    assert.equal((await student.socket.emitWithAck('run:start', { sessionId: id, language: 'ruby' })).error, 'bad_run');
+    assert.equal((await student.socket.emitWithAck('run:start', { sessionId: id, language: 'cobol' })).error, 'bad_run');
     const first = await student.socket.emitWithAck('run:start', { sessionId: id, language: 'javascript' });
     assert.equal(first.ok, true);
     assert.equal((await student.socket.emitWithAck('run:start', { sessionId: id, language: 'javascript' })).error, 'too_fast');

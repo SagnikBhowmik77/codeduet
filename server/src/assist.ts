@@ -9,6 +9,7 @@ import type { CurrentUser } from './middleware.ts';
 import { allMessages } from './replay.ts';
 import { describe } from './workspace.ts';
 import { buildPrompt, type RecapService } from './recap.ts';
+import { LANGUAGE_INFO, LANGUAGES } from './languages.ts';
 
 // AI help in the room (step 9E), with Google Gemini (free tier), the same client as the recap.
 //
@@ -272,7 +273,11 @@ export function codePrompt(input: { language: string; fileName: string; code: st
 }
 
 // The file names and language a piece of code is in, from its name.
-const languageOf = (name: string, fallback: string) => (/\.py$/i.test(name) ? 'python' : /\.(m|c)?js$/i.test(name) ? 'javascript' : fallback);
+const languageOf = (name: string, fallback: string) => {
+  const ext = name.toLowerCase().split('.').pop() ?? '';
+  if (ext === 'mjs' || ext === 'cjs') return 'javascript';
+  return LANGUAGES.find((l) => LANGUAGE_INFO[l].ext === ext) ?? fallback;
+};
 
 // ── The service ──
 type SessionLookup = Pick<SessionService, 'get'>;

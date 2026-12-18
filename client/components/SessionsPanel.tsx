@@ -9,7 +9,7 @@ import { toLocalInput } from '@/lib/format';
 import { useSocketEvent } from '@/lib/socket';
 import { useT } from '@/lib/i18n';
 import { FormError } from './AuthShell';
-import { SoonLanguages } from './SoonLanguages';
+import { LanguageOptions, SoonLanguages } from './SoonLanguages';
 import { PastSessionRow, SessionCard } from './SessionCard';
 import { Button, cn } from './ui/Button';
 import { Card, Skeleton } from './ui/Data';
@@ -240,8 +240,7 @@ function NewSessionForm({ onCreated, onCancel }: { onCreated: (s: Session) => vo
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={tr('Language')}>
           <Select value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
-            <option value="javascript">{tr('JavaScript')}</option>
-            <option value="python">{tr('Python')}</option>
+            <LanguageOptions />
             <SoonLanguages />
           </Select>
         </Field>

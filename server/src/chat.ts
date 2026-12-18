@@ -3,6 +3,7 @@ import type { CurrentUser } from './middleware.ts';
 import type { ProfileStore } from './profiles.ts';
 import type { SessionEvent, SessionService } from './sessionService.ts';
 import type { Attachment, CodeLanguage, Message, MessageStore } from './messages.ts';
+import { LANGUAGES, languageLabel } from './languages.ts';
 
 // Session chat. Only the two people in a session can read or write it. People can chat while the
 // session is scheduled or live; afterwards the history stays readable. System messages record what
@@ -15,8 +16,7 @@ export const PAGE = 100;
 export const RATE_LIMIT = 20;
 export const RATE_WINDOW_MS = 10_000;
 
-const CODE_LANGUAGES: CodeLanguage[] = ['javascript', 'python', 'plaintext'];
-const LANGUAGE_NAMES = { javascript: 'JavaScript', python: 'Python' } as const;
+const CODE_LANGUAGES: CodeLanguage[] = [...LANGUAGES, 'plaintext'];
 
 export type ChatInput = { kind?: unknown; body?: unknown; codeLanguage?: unknown };
 
@@ -148,7 +148,7 @@ export function createChatService(deps: ChatServiceDeps) {
           body = 'The session was cancelled';
           break;
         case 'language':
-          body = `Language switched to ${LANGUAGE_NAMES[s.language]}`;
+          body = `Language switched to ${languageLabel(s.language)}`;
           break;
       }
       return system(s.id, body);

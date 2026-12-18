@@ -1,5 +1,6 @@
 import * as Y from 'yjs';
 import type { Language } from './api';
+import { LANGUAGE_INFO, languageOfFile } from './languages';
 
 // The files of a session's workspace (step 9D). The same rules as server/src/workspace.ts:
 //
@@ -36,27 +37,21 @@ export function nameProblem(name: string, taken: string[]): string | null {
 }
 export const validName = (name: unknown): name is string => typeof name === 'string' && nameProblem(name, []) === null;
 
-export const defaultName = (language: Language) => (language === 'python' ? 'main.py' : 'main.js');
+export const defaultName = (language: Language) => `main.${LANGUAGE_INFO[language].ext}`;
 export const newFileId = () => Math.random().toString(36).slice(2, 10).padEnd(8, '0');
 
 const ext = (name: string) => name.slice(name.lastIndexOf('.') + 1).toLowerCase();
 
 // The runner for a file, when it is code we can run.
-export function runLanguageOf(name: string): Language | null {
-  const e = ext(name);
-  if (['js', 'mjs', 'cjs'].includes(e)) return 'javascript';
-  if (e === 'py') return 'python';
-  return null;
-}
+export const runLanguageOf = (name: string): Language | null => languageOfFile(name);
 
 // What Monaco highlights a file as.
 export function monacoLanguageOf(name: string): string {
   const run = runLanguageOf(name);
-  if (run) return run;
+  if (run) return LANGUAGE_INFO[run].monaco;
   const e = ext(name);
   if (e === 'json') return 'json';
   if (e === 'md') return 'markdown';
-  if (e === 'ts') return 'typescript';
   if (e === 'html') return 'html';
   if (e === 'css') return 'css';
   return 'plaintext';

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { api, platformApi, type Booking, type Language, type Me, type SessionRating } from '@/lib/api';
 import { FormError } from './AuthShell';
-import { SoonLanguages } from './SoonLanguages';
+import { LanguageOptions, SoonLanguages } from './SoonLanguages';
 import { errorText, PageShell } from './Progress';
 import { useT } from '@/lib/i18n';
 import { PushPrePrompt } from './Pwa';
@@ -237,8 +237,7 @@ function Row({ b, side, onChange }: { b: Booking; side: 'mentor' | 'student'; on
           {side === 'mentor' && b.status === 'pending' && !b.expired && !declining && (
             <>
               <Select value={language} onChange={(e) => setLanguage(e.target.value as Language)} aria-label={tr('Session language')} className="w-36 [&_select]:h-8 [&_select]:text-[13px]">
-                <option value="javascript">{tr('JavaScript')}</option>
-                <option value="python">{tr('Python')}</option>
+                <LanguageOptions />
                 <SoonLanguages />
               </Select>
               <Button size="sm" loading={busy} onClick={() => void act(() => platformApi.accept(b.id, language))}>

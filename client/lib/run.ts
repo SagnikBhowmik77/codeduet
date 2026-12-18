@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Language } from './api';
+import { LANGUAGE_INFO } from './languages';
 import { getSocket } from './socket';
 
 // Running code: everything executes in this browser, in a Web Worker (public/runners/*.worker.js),
@@ -21,11 +22,11 @@ export type RunResult = {
   at: string;
 };
 
-// Time limits, counted from when the program starts (not while Python is loading).
-export const TIME_LIMIT_MS: Record<Language, number> = { javascript: 5_000, python: 10_000 };
-// The JavaScript runner says "started" once its file has loaded; if it never does, give up.
-const JS_START_LIMIT_MS = 20_000;
-const JS_START_FAILED = 'Could not start JavaScript. Check your connection and press Run again.';
+// Time limits, counted from when the program starts (not while its runtime is loading).
+export const TIME_LIMIT_MS = Object.fromEntries(Object.entries(LANGUAGE_INFO).map(([l, i]) => [l, i.timeLimitMs])) as Record<Language, number>;
+// A one-run worker says "started" once its runtime has loaded; if it never does, give up.
+const START_LIMIT_MS = 30_000;
+const startFailed = (language: Language) => `Could not start ${LANGUAGE_INFO[language].label}. Check your connection and press Run again.`;
 
 // What the server accepts (see server/src/run.ts); longer output is cut before sharing.
 const SHARE_MAX_LINES = 500;
@@ -74,6 +75,26 @@ export function warmUpPython() {
   pythonWorker();
 }
 
+// C and C++: one compiler worker (Clang), kept loaded between runs. It only compiles; each compiled
+// program runs in its own wasi.worker.js, ended after the time limit like the other languages.
+let compiler: Worker | null = null;
+let compileId = 0;
+function compilerWorker(): Worker {
+  compiler ??= new Worker('/runners/cc.worker.js', { type: 'module' });
+  return compiler;
+}
+function killCompiler() {
+  compiler?.terminate();
+  compiler = null;
+}
+
+// Starts a language's runtime loading early, when the editor opens: Python (about 10 MB) and the
+// C/C++ compiler (about 27 MB) are downloaded once, then the browser caches them.
+export function warmUp(language: Language) {
+  if (language === 'python') pythonWorker();
+  else if (LANGUAGE_INFO[language].compiled) compilerWorker();
+}
+
 // echo: Python writes each input line into the output, as a terminal shows it; test runs turn it
 // off so the output can be compared with the expected output.
 function runLocally(language: Language, code: string, stdin: string, onLine: (l: OutputLine) => void, onPhase: (p: Phase) => void, ws?: RunFiles, echo = true): Handle {
@@ -93,7 +114,7 @@ function runLocally(language: Language, code: string, stdin: string, onLine: (l:
     if (startup) clearTimeout(startup);
     worker?.removeEventListener('message', onMessage);
     const durationMs = started ? performance.now() - started : 0;
-    if (language === 'javascript') worker?.terminate(); // one program per worker
+    if (language !== 'python') worker?.terminate(); // one program per worker
     else if (status === 'timeout' || status === 'stopped') killPython();
     finish({ status, durationMs, truncated });
   };
@@ -114,27 +135,62 @@ function runLocally(language: Language, code: string, stdin: string, onLine: (l:
     if (m.type === 'out' || m.type === 'err') onLine({ stream: m.type, text: m.text ?? '' });
     else if (m.type === 'started') begin();
     else if (m.type === 'done') end(m.status === 'error' ? 'error' : 'ok');
-    else if (m.type === 'limit') {
+    else if (m.type === 'failed') {
+      onLine({ stream: 'err', text: m.text || startFailed(language) });
+      end('error');
+    } else if (m.type === 'limit') {
       onLine({ stream: 'err', text: 'Stopped: the program printed too much output.' });
       end('stopped', true);
     }
   }
 
-  if (language === 'javascript') {
-    worker = new Worker('/runners/js.worker.js');
+  const info = LANGUAGE_INFO[language];
+  // One worker per run (every language but Python), told what to run by `message`.
+  const runWorker = (message: unknown, transfer: Transferable[] = []) => {
+    worker = new Worker(info.worker, { type: info.module ? 'module' : 'classic' });
     worker.addEventListener('message', onMessage);
     worker.addEventListener('error', (e) => {
       e.preventDefault();
-      onLine({ stream: 'err', text: 'Could not start JavaScript.' });
+      onLine({ stream: 'err', text: startFailed(language) });
       end('error');
     });
-    // The time limit starts when the worker says "started" (begin), after its file has loaded.
-    onPhase('running');
+    worker.postMessage(message, transfer);
+  };
+
+  if (language !== 'python') {
+    // The time limit starts when the worker says "started" (begin), after its runtime has loaded
+    // (and, for C and C++, after the program has compiled).
+    onPhase(language === 'javascript' ? 'running' : 'loading');
     startup = setTimeout(() => {
-      onLine({ stream: 'err', text: JS_START_FAILED });
+      onLine({ stream: 'err', text: startFailed(language) });
+      if (info.compiled) killCompiler(); // a compile that never ends: start the compiler afresh
       end('error');
-    }, JS_START_LIMIT_MS);
-    worker.postMessage({ code, stdin, files: ws?.files, entry: ws?.entry });
+    }, info.startLimitMs ?? START_LIMIT_MS);
+    if (info.compiled) {
+      // C and C++: compile first (the files as the editor has them, `code` as the entry file).
+      const entry = ws?.entry ?? `main.${info.ext}`;
+      const files = [...(ws?.files ?? []).filter((f) => f.name !== entry), { name: entry, content: code }];
+      const id = ++compileId;
+      const cc = compilerWorker();
+      const onCompiled = (e: MessageEvent) => {
+        const m = e.data as { type: string; id: number; wasm?: ArrayBuffer; text?: string; warnings?: string };
+        if (m.id !== id) return;
+        cc.removeEventListener('message', onCompiled);
+        if (over) return;
+        if (m.type === 'compiled' && m.wasm) {
+          for (const text of m.warnings ? m.warnings.split('\n') : []) onLine({ stream: 'err', text });
+          runWorker({ wasm: m.wasm, stdin }, [m.wasm]);
+        } else {
+          for (const text of (m.text || startFailed(language)).split('\n')) onLine({ stream: 'err', text });
+          if (m.type === 'failed') killCompiler();
+          end('error');
+        }
+      };
+      cc.addEventListener('message', onCompiled);
+      cc.postMessage({ id, lang: language, files, entry });
+    } else {
+      runWorker({ code, stdin, files: ws?.files, entry: ws?.entry, lang: language });
+    }
   } else {
     onPhase('loading');
     const py = pythonWorker();
@@ -256,7 +312,7 @@ export function useRun(sessionId: string, meId: string) {
     async (code: string, language: Language, stdin: string, ws?: RunFiles) => {
       if (handle.current) return;
       buffer.current = [];
-      setState((s) => ({ ...s, phase: language === 'python' ? 'loading' : 'running', live: [] }));
+      setState((s) => ({ ...s, phase: language === 'javascript' ? 'running' : 'loading', live: [] }));
       const socket = getSocket();
       // Tell the other person; if the server cannot be reached, the run still happens here.
       const runId: string | null = socket.connected
@@ -323,7 +379,8 @@ export function useRun(sessionId: string, meId: string) {
 // ── Step-through (step 9F) ──
 
 // A trace runs the program more slowly (every step is recorded), so it gets longer.
-export const TRACE_TIME_LIMIT_MS: Record<Language, number> = { javascript: 10_000, python: 15_000 };
+export const TRACE_TIME_LIMIT_MS: Record<TraceLanguage, number> = { javascript: 10_000, python: 15_000 };
+export type TraceLanguage = 'javascript' | 'python';
 
 export type RawTrace = { status: 'ok' | 'error' | 'limit'; error?: string; output: string; steps: unknown[] };
 export type TraceOutcome = { ok: true; raw: RawTrace } | { ok: false; error: string };
@@ -332,7 +389,7 @@ export type TracePhase = Phase;
 // Runs code that records its own trace: JavaScript already instrumented by lib/jsTrace.ts, Python
 // as it is (the Python worker traces it with pytracer.py). `files` and `entry` as for a run.
 export function traceLocally(
-  language: Language,
+  language: TraceLanguage,
   code: string,
   stdin: string,
   ws: RunFiles,
@@ -391,7 +448,7 @@ export function traceLocally(
       end({ ok: false, error: 'Could not start JavaScript.' }, true);
     });
     onPhase('running');
-    startup = setTimeout(() => end({ ok: false, error: JS_START_FAILED }, true), JS_START_LIMIT_MS);
+    startup = setTimeout(() => end({ ok: false, error: startFailed('javascript') }, true), START_LIMIT_MS);
     worker.postMessage({ mode: 'trace', code, stdin, files: ws.files, entry: ws.entry, traceNames });
   } else {
     onPhase('loading');

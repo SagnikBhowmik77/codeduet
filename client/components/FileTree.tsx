@@ -11,6 +11,17 @@ export type Presence = Map<string, { name: string; role: 'mentor' | 'student' }[
 
 const DOT = { mentor: 'bg-mentor', student: 'bg-student' } as const;
 
+// How the entry file loads another file, in the language of the session's files.
+function importExample(files: FileInfo[]) {
+  const langs = files.map((f) => runLanguageOf(f.name));
+  if (langs.includes('python')) return 'import util';
+  if (langs.includes('lua')) return 'require "util"';
+  if (langs.includes('ruby')) return 'require_relative "util"';
+  if (langs.includes('php')) return "require 'util.php';";
+  if (langs.includes('c') || langs.includes('cpp')) return '#include "util.h"';
+  return "require('./util')";
+}
+
 export function FileTree({
   files,
   entry,
@@ -170,7 +181,7 @@ export function FileTree({
         {rows(buildTree(files), 0)}
       </ul>
       {files.length > 1 && (
-        <p className="border-t border-ink-800 px-2 py-1.5 text-[10px] leading-snug text-ink-500">{tr("▶ marks the file Run starts. Import the others (")}{files.some((f) => runLanguageOf(f.name) === 'python') ? tr("import util") : tr("require('./util')")}).
+        <p className="border-t border-ink-800 px-2 py-1.5 text-[10px] leading-snug text-ink-500">{tr("▶ marks the file Run starts. Import the others (")}{tr(importExample(files))}).
         </p>
       )}
     </nav>

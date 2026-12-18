@@ -23,6 +23,7 @@ export function RunPanel({
   stdin,
   onStdin,
   onClear,
+  readsInput = true,
 }: {
   session: Session;
   meId: string;
@@ -30,6 +31,7 @@ export function RunPanel({
   stdin: string;
   onStdin: (v: string) => void;
   onClear: () => void;
+  readsInput?: boolean; // false for languages that read no input (SQL): no Input box
 }) {
   const tr = useT();
   const [showInput, setShowInput] = useState(stdin.length > 0);
@@ -61,19 +63,19 @@ export function RunPanel({
   const inputLines = stdin.replace(/\n$/, '') ? stdin.replace(/\n$/, '').split('\n').length : 0;
 
   return (
-    <section aria-label={tr("Run output")} className="flex flex-col overflow-hidden rounded-xl border border-line bg-ink-950">
+    <section aria-label={tr("Run output")} className="flex shrink-0 flex-col overflow-hidden rounded-xl border border-line bg-ink-950">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-1.5 text-xs">
         <h3 className="font-medium uppercase tracking-wider text-ink-500">{tr("Output")}</h3>
         <span className="min-w-0 flex-1 truncate" aria-live="polite">
           {heading}
         </span>
-        <button
+        {readsInput && <button
           onClick={() => setShowInput((v) => !v)}
           aria-expanded={showInput}
-          title={tr("Lines your program reads with input() or prompt()")}
+          title={tr("Lines your program reads from standard input (input(), scanf, cin, io.read)")}
           className={`rounded-md border px-2 py-0.5 transition ${showInput ? 'border-mentor text-mentor' : 'border-ink-700 hover:border-ink-500'}`}
         >{tr("Input")}{inputLines ? ` (${inputLines})` : ''}
-        </button>
+        </button>}
         {!own && state.result && (
           <button onClick={onClear} className="rounded-md border border-ink-700 px-2 py-0.5 transition hover:border-ink-500">{tr("Clear")}</button>
         )}
@@ -94,7 +96,7 @@ export function RunPanel({
           ))}
           {!own && state.result?.truncated && <p className="mt-1 text-xs text-ink-500">{tr("Output was cut short.")}</p>}
         </div>
-        {showInput && (
+        {readsInput && showInput && (
           <label className="flex w-full flex-col gap-1 border-t border-ink-800 p-2 text-xs text-ink-500 md:w-56 md:border-l md:border-t-0">{tr("Input, one line per read")}<textarea
               value={stdin}
               onChange={(e) => onStdin(e.target.value)}

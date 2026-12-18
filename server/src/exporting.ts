@@ -8,6 +8,7 @@ import type { RoomTools } from './classroom.ts';
 import type { Interviews } from './interviews.ts';
 import { allMessages } from './replay.ts';
 import { unbundle } from './workspace.ts';
+import { languageLabel } from './languages.ts';
 
 // Export a finished session as Markdown (step 9H): who and when, the agenda and goals, the AI recap,
 // the mock interview report, the final code, the bookmarks and the chat. Each person gets their
@@ -96,7 +97,7 @@ export function createExporter(deps: ExportDeps) {
       out.push(`- **Date:** ${when(s.startedAt ?? s.scheduledAt, tz)}`);
       out.push(`- **Mentor:** ${oneLine(s.mentor.fullName)}`);
       if (s.student) out.push(`- **Student:** ${oneLine(s.student.fullName)}`);
-      out.push(`- **Language:** ${s.language === 'python' ? 'Python' : 'JavaScript'}`);
+      out.push(`- **Language:** ${languageLabel(s.language)}`);
       out.push(`- **Length:** ${minutes !== null ? `${minutes} min (planned ${s.durationMinutes})` : `${s.durationMinutes} min planned`}`);
       out.push('', `_Exported from CodeDuet on ${when(new Date().toISOString(), tz)}._`, '');
 

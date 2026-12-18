@@ -1,5 +1,6 @@
 import * as Y from 'yjs';
 import type { Language } from './sessions.ts';
+import { LANGUAGE_INFO } from './languages.ts';
 
 // The files of a session's workspace (step 9D).
 //
@@ -31,7 +32,7 @@ const NAME = new RegExp(`^(?:${PART}/){0,3}${PART}$`);
 export const validName = (name: unknown): name is string => typeof name === 'string' && name.length <= 100 && NAME.test(name) && !name.split('/').some((p) => p === '.' || p === '..');
 const ID = /^[a-z0-9]{1,16}$/;
 
-export const defaultName = (language: Language) => (language === 'python' ? 'main.py' : 'main.js');
+export const defaultName = (language: Language) => `main.${LANGUAGE_INFO[language].ext}`;
 
 export const filesMap = (doc: Y.Doc) => doc.getMap<unknown>('files');
 export const textFor = (doc: Y.Doc, id: string) => doc.getText(id === MAIN ? 'code' : `file:${id}`);

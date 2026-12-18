@@ -19,7 +19,7 @@ const nextConfig: NextConfig = {
   headers: async () => [
     { source: '/:path*', headers: SECURITY },
     // The editor, Python, the linter and the whiteboard fonts are megabytes: keep them a day.
-    { source: '/:dir(monaco|pyodide|ruff|excalidraw)/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
+    { source: '/:dir(monaco|pyodide|ruff|excalidraw|runtimes)/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
     { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
   ],
 };

@@ -47,7 +47,7 @@ import { runQuietly, warmUpPython } from '@/lib/run';
 import { useSocketEvent } from '@/lib/socket';
 import { useT } from '@/lib/i18n';
 import { FormError } from './AuthShell';
-import { SoonLanguages } from './SoonLanguages';
+import { LanguageOptions, SoonLanguages } from './SoonLanguages';
 import { TestIO } from './TestIO';
 import { errorText, PageShell } from './Progress';
 import { useAsk } from './ui/Ask';
@@ -203,8 +203,7 @@ function SetHomeworkForm({ students, studentId: initial, onCreated, onCancel }: 
             </Field>
             <Field label={tr('Language')}>
               <Select value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
-                <option value="python">Python</option>
-                <option value="javascript">JavaScript</option>
+                <LanguageOptions />
                 <SoonLanguages />
               </Select>
             </Field>

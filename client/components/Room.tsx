@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Code2, Copy, LogOut, MessageSquare, PenLine, Play, RefreshCw, Square, Video, WifiOff } from 'lucide-react';
+import { Check, Code2, Copy, LogOut, Maximize2, MessageSquare, Minimize2, PenLine, Play, RefreshCw, Square, Video, WifiOff } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -449,6 +449,75 @@ function Workspace({
   );
 }
 
+// The chat's height below the call (null = share the column), remembered per browser. Dragging
+// the bar between the call and the chat sets it; the column scrolls when the chat is tall.
+const CHAT_H_KEY = 'cd_room_chat_h';
+const CHAT_H_MIN = 208;
+function useChatHeight() {
+  const [h, setH] = useState<number | null>(null);
+  useEffect(() => {
+    const saved = Number(localStorage.getItem(CHAT_H_KEY));
+    if (saved >= CHAT_H_MIN) setH(saved);
+  }, []);
+  const set = useCallback((v: number | null) => {
+    const next = v === null ? null : Math.round(Math.max(CHAT_H_MIN, Math.min(window.innerHeight * 1.5, v)));
+    setH(next);
+    if (next === null) localStorage.removeItem(CHAT_H_KEY);
+    else localStorage.setItem(CHAT_H_KEY, String(next));
+  }, []);
+  return [h, set] as const;
+}
+
+// A taller chat scrolls the side column, so the call moves up and the whole chat (with its message
+// box) stays on screen.
+function keepChatInView(chat: HTMLElement | null) {
+  requestAnimationFrame(() => {
+    const column = chat?.parentElement;
+    if (column) column.scrollTop = column.scrollHeight;
+  });
+}
+
+// The bar between the call and the chat: drag it up for a taller chat, or use the arrow keys.
+function ChatHeightBar({ height, onHeight, chatRef }: { height: number | null; onHeight: (h: number | null) => void; chatRef: React.RefObject<HTMLDivElement | null> }) {
+  const tr = useT();
+  const start = useRef<{ y: number; h: number } | null>(null);
+  const current = () => height ?? chatRef.current?.getBoundingClientRect().height ?? CHAT_H_MIN;
+  return (
+    <div
+      role="separator"
+      tabIndex={0}
+      aria-orientation="horizontal"
+      aria-label={tr('Resize the chat')}
+      aria-valuenow={Math.round(height ?? CHAT_H_MIN)}
+      title={tr('Drag up for a taller chat. Double-click to reset.')}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        start.current = { y: e.clientY, h: current() };
+      }}
+      onPointerMove={(e) => {
+        if (!start.current) return;
+        onHeight(start.current.h + (start.current.y - e.clientY));
+      }}
+      onPointerUp={() => (start.current = null)}
+      onPointerCancel={() => (start.current = null)}
+      onDoubleClick={() => onHeight(null)}
+      onKeyDown={(e) => {
+        const step = e.shiftKey ? 120 : 40;
+        if (e.key === 'ArrowUp') onHeight(current() + step);
+        else if (e.key === 'ArrowDown') onHeight(current() - step);
+        else if (e.key === 'Home' || e.key === 'End') onHeight(null);
+        else return;
+        e.preventDefault();
+      }}
+      className="group relative hidden h-3 shrink-0 cursor-row-resize touch-none select-none outline-none lg:block"
+    >
+      <span aria-hidden="true" className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-line transition-colors duration-fast group-hover:bg-accent/60 group-focus-visible:bg-accent" />
+      <span aria-hidden="true" className="absolute left-1/2 top-1/2 h-1.5 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-line-strong transition-colors duration-fast group-hover:bg-accent/70 group-focus-visible:bg-accent" />
+    </div>
+  );
+}
+
 const SIDE_KEY = 'cd_room_side';
 const SIDE_MIN = 300;
 const SIDE_MAX = 640;
@@ -496,6 +565,14 @@ function LiveWorkspace({ session: s, me, connected, onChanged, top }: { session:
   const show = (t: MobileTab) => (!narrow || tab === t ? '' : 'hidden');
   const [side, setSide] = useSideWidth();
   const grid = useRef<HTMLDivElement>(null);
+  // The chat can take the whole side column (the call keeps running, hidden), or be made taller.
+  const [chatBig, setChatBig] = useState(false);
+  const [chatH, setChatH] = useChatHeight();
+  const chatRef = useRef<HTMLDivElement>(null);
+  // After each new height is drawn (and when the room opens with a saved one).
+  useEffect(() => {
+    if (chatH !== null) keepChatInView(chatRef.current);
+  }, [chatH]);
 
   // Jumps: show the panel (leave focus mode, switch the phone tab), then put the keyboard in it.
   useEffect(() => {
@@ -547,7 +624,7 @@ function LiveWorkspace({ session: s, me, connected, onChanged, top }: { session:
           {waiting || !me ? (
             <WaitingCard session={s} onChanged={onChanged} />
           ) : (
-            <section className="flex min-h-[60vh] min-w-0 flex-col rounded-2xl border border-line bg-ink-900/70 p-3 lg:min-h-0" aria-label={tr('Shared editor')}>
+            <section className="flex min-h-[60vh] min-w-0 flex-col rounded-2xl border border-line bg-ink-900/70 p-3 lg:min-h-0 lg:overflow-y-auto" aria-label={tr('Shared editor')}>
               <CodeEditor
                 session={s}
                 me={me}
@@ -572,7 +649,7 @@ function LiveWorkspace({ session: s, me, connected, onChanged, top }: { session:
         {/* In the board's focus mode the call is a small tile floating over the board (moved with CSS only, so it keeps running). */}
         <div className={cn('flex min-h-0 flex-col gap-3 lg:overflow-y-auto', !boardFocus && (focus || (narrow && tab === 'code')) && 'hidden')}>
           <div
-            className={cn('flex flex-col gap-3', boardFocus ? 'fixed bottom-16 right-4 z-[60] w-64 rounded-2xl border border-line bg-ink-900 p-2 shadow-float sm:w-80' : show('call'))}
+            className={cn('flex flex-col gap-3', boardFocus ? 'fixed bottom-16 right-4 z-[60] w-64 rounded-2xl border border-line bg-ink-900 p-2 shadow-float sm:w-80' : show('call'), chatBig && !boardFocus && !narrow && 'hidden')}
             id="panel-call"
             role={narrow && !boardFocus ? 'tabpanel' : undefined}
             aria-labelledby={narrow && !boardFocus ? 'tab-call' : undefined}
@@ -580,8 +657,16 @@ function LiveWorkspace({ session: s, me, connected, onChanged, top }: { session:
             <VideoCall session={s} meId={me?.id ?? null} />
             {live && !boardFocus && <CaptionStrip session={s} meId={me?.id ?? null} live={live} />}
           </div>
-          <div className={cn('flex min-h-0 flex-col lg:flex-1', boardFocus ? 'hidden' : show('chat'))} id="panel-chat" role={narrow ? 'tabpanel' : undefined} aria-labelledby={narrow ? 'tab-chat' : undefined}>
-            <ChatPanel session={s} meId={me?.id ?? null} chat={chat} live />
+          {!narrow && !chatBig && !boardFocus && <ChatHeightBar height={chatH} onHeight={setChatH} chatRef={chatRef} />}
+          <div
+            ref={chatRef}
+            className={cn('flex min-h-0 flex-col', chatH === null || chatBig || narrow ? 'lg:flex-1' : 'lg:shrink-0', boardFocus ? 'hidden' : show('chat'))}
+            style={!narrow && !chatBig && chatH !== null ? { height: chatH } : undefined}
+            id="panel-chat"
+            role={narrow ? 'tabpanel' : undefined}
+            aria-labelledby={narrow ? 'tab-chat' : undefined}
+          >
+            <ChatPanel session={s} meId={me?.id ?? null} chat={chat} live big={narrow ? undefined : { on: chatBig, toggle: () => setChatBig((v) => !v) }} />
           </div>
         </div>
       </div>
@@ -787,13 +872,25 @@ function useShareToChat(chat: ChatState) {
   return useCallback((code: string, language: Session['language']) => send({ kind: 'code', body: code, codeLanguage: language }), [send]);
 }
 
-function ChatPanel({ session, meId, chat, live }: { session: Session; meId: string | null; chat: ChatState; live: boolean }) {
+function ChatPanel({ session, meId, chat, live, big }: { session: Session; meId: string | null; chat: ChatState; live: boolean; big?: { on: boolean; toggle: () => void } }) {
   const tr = useT();
   return (
     <section className="flex h-[28rem] min-h-0 flex-col gap-2 rounded-2xl border border-line bg-ink-900/70 p-3 lg:h-auto lg:min-h-[13rem] lg:flex-1" aria-label={tr('Chat')}>
       <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-500">
         <MessageSquare aria-hidden="true" className="size-3.5" />
         {tr('Chat')}
+        {big && (
+          <button
+            type="button"
+            onClick={big.toggle}
+            aria-pressed={big.on}
+            title={big.on ? tr('Show the video again') : tr('Expand the chat (the call keeps running)')}
+            className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium normal-case tracking-normal text-ink-300 outline-none hover:bg-ink-800 hover:text-ink-100 focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {big.on ? <Minimize2 aria-hidden="true" className="size-3.5" /> : <Maximize2 aria-hidden="true" className="size-3.5" />}
+            {big.on ? tr('Show video') : tr('Expand')}
+          </button>
+        )}
       </h2>
       <Chat session={session} meId={meId} chat={chat} live={live} />
     </section>

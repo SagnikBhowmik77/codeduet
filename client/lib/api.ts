@@ -25,7 +25,8 @@ export type Me = {
   listed: boolean;
 };
 
-export type Language = 'javascript' | 'python';
+export type { Language } from './languages';
+import type { Language } from './languages';
 export type SessionStatus = 'scheduled' | 'live' | 'ended' | 'cancelled';
 export type TemplateId = 'dsa' | 'code_review' | 'mock_interview' | 'debugging';
 export type SessionTemplate = {
@@ -143,7 +144,7 @@ export type ChatMessage = {
   senderId: string | null; // null = system message
   kind: 'text' | 'code' | 'system' | 'file';
   body: string;
-  codeLanguage: 'javascript' | 'python' | 'plaintext' | null;
+  codeLanguage: Language | 'plaintext' | null;
   attachment: ChatAttachment | null; // step 9I: set on 'file' messages
   createdAt: string;
 };

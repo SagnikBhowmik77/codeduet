@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { chatApi, MAX_CHAT_FILE, type ChatMessage, type Session } from '@/lib/api';
+import { LANGUAGE_INFO, LANGUAGES, type Language } from '@/lib/languages';
 import type { ChatDraft, ChatState } from '@/lib/chat';
 import { useT } from '@/lib/i18n';
 
@@ -10,10 +11,9 @@ const MAX_CODE = 8000;
 const NEAR_BOTTOM_PX = 80;
 const GROUP_GAP_MS = 5 * 60_000; // a new name line after this long, even from the same person
 
-type CodeLanguage = 'javascript' | 'python' | 'plaintext';
+type CodeLanguage = Language | 'plaintext';
 const CODE_LANGUAGES: { value: CodeLanguage; label: string }[] = [
-  { value: 'javascript', label: 'JavaScript' },
-  { value: 'python', label: 'Python' },
+  ...LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_INFO[l].label })),
   { value: 'plaintext', label: 'Plain text' },
 ];
 

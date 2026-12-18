@@ -6,8 +6,9 @@ import type { SessionService, SessionView } from './sessionService.ts';
 import { STARTER, type EditorHub } from './editor.ts';
 import type { ChatService } from './chat.ts';
 import type { Language } from './sessions.ts';
-import { getTemplate } from './templates.ts';
+import { getTemplate, templateStarter } from './templates.ts';
 import { bundle, unbundle } from './workspace.ts';
+import { LANGUAGE_INFO } from './languages.ts';
 
 // Mock interview mode (step 9G).
 //
@@ -146,7 +147,7 @@ export type InterviewDeps = {
   onChange?: (sessionId: string) => void;
 };
 
-const commentFor = (language: Language) => (language === 'python' ? '# ' : '// ');
+const commentFor = (language: Language) => `${LANGUAGE_INFO[language].comment} `;
 
 // The problem as a comment above the starter code, for the editor.
 export function problemCode(i: Pick<Interview, 'title' | 'prompt'>, language: Language, starter: string) {
@@ -217,7 +218,7 @@ export function createInterviews(deps: InterviewDeps) {
     const language = current?.language ?? s.language;
     const ws = unbundle(current?.content ?? '', language);
     const entry = ws.files.find((f) => f.id === ws.entry)!;
-    const untouched = ['', STARTER[language], ...['mock_interview', 'dsa', 'code_review', 'debugging'].map((t) => getTemplate(t as 'dsa')?.starter[language] ?? '')].map((x) => x.trim());
+    const untouched = ['', STARTER[language], ...['mock_interview', 'dsa', 'code_review', 'debugging'].map((t) => (() => { const k = getTemplate(t as 'dsa'); return k ? templateStarter(k, language) : ''; })())].map((x) => x.trim());
     if (!untouched.includes(entry.content.trim())) return;
     entry.content = problemCode(i, language, starter);
     await deps.editor.restore(s.id, ws.single ? entry.content : bundle(ws), language);
@@ -303,7 +304,7 @@ export function createInterviews(deps: InterviewDeps) {
       if (i.revealedAt) return view(s, i);
       const saved = await deps.store.saveInterview({ ...i, revealedAt: now().toISOString() });
       const q = i.questionId ? await deps.store.getQuestion(i.questionId) : null;
-      const starter = q ? (s.language === 'python' ? q.starterPython : q.starterJavascript) : '';
+      const starter = !q ? '' : s.language === 'python' ? q.starterPython : s.language === 'javascript' || s.language === 'typescript' ? q.starterJavascript : '';
       await writeProblem(s, saved, starter).catch(() => {});
       await deps.chat?.system(s.id, `The interview has started: ${saved.title} (${saved.minutes} min)`).catch(() => {});
       changed(s.id);
