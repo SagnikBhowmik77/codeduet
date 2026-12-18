@@ -82,9 +82,9 @@ test('homework: set, hand in, review, fix, done', async ({ browser }) => {
     await expect(student.getByText('Handed in: 1 of 2 tests passed. Your mentor has been told.')).toBeVisible({ timeout: 30_000 });
     found.push(...(await axe(student, 'student /homework/<id>, handed in')));
 
-    // The mentor checks it in their own browser, comments on line 2 and asks for changes.
-    await mentor.reload();
-    await expect(mentor.getByRole('heading', { name: '1 of 2 tests passed' })).toBeVisible();
+    // The mentor's open page shows the hand-in by itself (no refresh); they check it in their own
+    // browser, comment on line 2 and ask for changes.
+    await expect(mentor.getByRole('heading', { name: '1 of 2 tests passed' })).toBeVisible({ timeout: 15_000 });
     await mentor.getByRole('button', { name: 'Run it myself' }).click();
     await expect(mentor.getByText('Your run agrees: 1 of 2 passed.')).toBeVisible({ timeout: 30_000 });
     await mentor.getByLabel('Comment on line').fill('2');

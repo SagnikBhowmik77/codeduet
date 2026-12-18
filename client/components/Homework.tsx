@@ -29,6 +29,7 @@ import {
   homeworkApi,
   progressApi,
   type ApiError,
+  type AppNotification,
   type Homework,
   type HomeworkStatus,
   type HomeworkSubmission,
@@ -43,6 +44,7 @@ import { normalizeOutput } from '@/lib/codeTools';
 import { formatWhen, languageLabel } from '@/lib/format';
 import { Markdown } from '@/lib/markdown';
 import { runQuietly, warmUpPython } from '@/lib/run';
+import { useSocketEvent } from '@/lib/socket';
 import { useT } from '@/lib/i18n';
 import { FormError } from './AuthShell';
 import { SoonLanguages } from './SoonLanguages';
@@ -346,6 +348,23 @@ export function HomeworkListPage() {
       .catch((e) => setError(errorText(e)));
   }, [me, studentId]);
   useEffect(load, [load]);
+
+  // Keep the list current without a refresh: a homework notification (a hand-in, new homework,
+  // changes asked, done) or coming back to the window loads it again, quietly.
+  const quietLoad = useCallback(() => {
+    if (!me) return;
+    homeworkApi
+      .list(me.role === 'mentor' && studentId ? studentId : undefined)
+      .then(setItems)
+      .catch(() => {});
+  }, [me, studentId]);
+  useSocketEvent<{ notification: AppNotification }>('notification', (m) => {
+    if (m.notification.kind === 'homework') quietLoad();
+  });
+  useEffect(() => {
+    window.addEventListener('focus', quietLoad);
+    return () => window.removeEventListener('focus', quietLoad);
+  }, [quietLoad]);
 
   const mentor = me?.role === 'mentor';
   const canSet = Boolean(mentor && students && students.length > 0);
@@ -917,6 +936,28 @@ export function HomeworkPage({ id }: { id: string }) {
       stopRef.current?.();
     };
   }, [load]);
+
+  // A hand-in, changes asked or done for this homework: load it again without a refresh. The
+  // student's code in the editor is left alone; the mentor moves to a new hand-in when one arrives.
+  const hRef = useRef<Homework | null>(null);
+  hRef.current = h;
+  const refresh = useCallback(() => {
+    homeworkApi
+      .get(id)
+      .then((x) => {
+        const before = hRef.current?.submissions.length ?? 0;
+        setH(x);
+        if (x.role === 'mentor' && x.submissions.length > before) setSubId(x.submissions[0]?.id ?? null);
+      })
+      .catch(() => {});
+  }, [id]);
+  useSocketEvent<{ notification: AppNotification }>('notification', (m) => {
+    if (m.notification.kind === 'homework' && m.notification.link?.includes(id)) refresh();
+  });
+  useEffect(() => {
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [refresh]);
 
   const shown = useMemo(() => h?.submissions.find((s) => s.id === subId) ?? null, [h, subId]);
   if (error && !h)
